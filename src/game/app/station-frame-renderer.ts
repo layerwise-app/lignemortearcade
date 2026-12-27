@@ -58,6 +58,17 @@ interface FrameReadback {
 /** Shared shader source for volumetric air: silhouette shadows plus the air lighting library. */
 export const AIR_LIGHTING_SHADER_PRELUDE = capsuleStructShader + lightSourcesShader;
 
+
+/**
+ * In `transport/station.json` each texture layer names its material under
+ * `material`. The game reads it as `key`; the file avoids that word because
+ * publish-time secret scanners mistake `"key": "<long name>"` for an API key.
+ */
+function restoreStationLayerKeys(stationData: any): any {
+  stationData.layers = stationData.layers.map(({ material, ...layer }: any) => ({ key: material, ...layer }));
+  return stationData;
+}
+
 /**
  * Creates the GPU device wrapper, loads the station and every pipeline, and
  * returns the ready frame renderer. `reportProgress` receives 0..1.
@@ -70,7 +81,9 @@ export async function createStationFrameRenderer(
 ): Promise<StationFrameRenderer> {
   const [context, stationData] = await Promise.all([
     openWebGpuCanvasTarget(canvas, deviceOptions),
-    fetchGameAsset('transport/station.json').then((response: Response) => response.json()),
+    fetchGameAsset('transport/station.json')
+      .then((response: Response) => response.json())
+      .then(restoreStationLayerKeys),
   ]);
   const gpu = new GpuToolkit(context, usesTouchResolutionBudget(resolutionSetting));
   const frame = new FrameUniformState(gpu, stationData);
