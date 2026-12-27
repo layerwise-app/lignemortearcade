@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
 
 // Better Auth tables. After adding an auth plugin, run
 // `pnpm run auth:generate --yes`, copy only its new tables and columns from the
@@ -85,3 +85,27 @@ export const verification = sqliteTable('verification', {
 //     .notNull()
 //     .$defaultFn(() => new Date()),
 // });
+
+// Station high scores of the arcade game. `day` is empty for the all-time
+// board and a UTC date (YYYY-MM-DD) for a daily challenge board.
+export const scores = sqliteTable(
+  'scores',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    day: text('day'),
+    name: text('name').notNull(),
+    total: integer('total').notNull(),
+    combo: integer('combo').notNull().default(0),
+    kills: integer('kills').notNull().default(0),
+    headshots: integer('headshots').notNull().default(0),
+    wave: integer('wave').notNull().default(0),
+    seconds: integer('seconds').notNull().default(0),
+    difficulty: text('difficulty').notNull().default('normal'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date())
+  },
+  (table) => [index('scores_day_total_idx').on(table.day, table.total)]
+);

@@ -1,58 +1,86 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { site, siteUrl } from '~/lib/site';
 import { seo } from '~/utils/seo';
+import antonCss from '@fontsource/anton/latin-400.css?url';
+import barlowCondensedCss from '@fontsource/barlow-condensed/latin-600.css?url';
+import plexMonoCss from '@fontsource/ibm-plex-mono/latin-500.css?url';
+import gameCss from '~/game/styles/game.css?url';
 
-// A placeholder: the agent replaces this page with the app it builds.
-const homePageTitle = 'Your app will appear here';
-
-const footerLinks = [
-  { label: 'Layerwise', href: 'https://layerwise.app' },
-  { label: 'Docs', href: 'https://layerwise.app/docs' },
-  { label: 'Templates', href: 'https://layerwise.app/templates' },
-  { label: 'Pricing', href: 'https://layerwise.app/pricing' },
-  { label: 'Blog', href: 'https://layerwise.app/blog' }
-];
+const title = 'Ligne Morte Arcade · Saint-Martin';
 
 export const Route = createFileRoute('/')({
-  head: () =>
-    seo({
-      title: homePageTitle,
+  head: () => {
+    const tags = seo({
+      title,
       description: site.description,
       path: '/',
       jsonLd: {
         '@context': 'https://schema.org',
-        '@type': 'WebSite',
+        '@type': 'VideoGame',
         name: site.name,
-        url: siteUrl('/')
+        url: siteUrl('/'),
+        description: site.description,
+        genre: 'Arcade shooter',
+        gamePlatform: 'Web browser'
       }
-    }),
-  component: Home
+    });
+    return {
+      ...tags,
+      meta: [
+        ...tags.meta,
+        {
+          name: 'viewport',
+          content: 'width=device-width, initial-scale=1, viewport-fit=cover'
+        },
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: 'Ligne Morte' },
+        {
+          name: 'apple-mobile-web-app-status-bar-style',
+          content: 'black-translucent'
+        },
+        { name: 'theme-color', content: '#090d0d' }
+      ],
+      links: [
+        ...(tags.links ?? []),
+        { rel: 'license', href: '/credits.txt' },
+        { rel: 'apple-touch-icon', href: '/touch-icon.png' },
+        { rel: 'icon', href: '/line.svg' },
+        { rel: 'preload', href: '/title/platform.webp', as: 'image' },
+        { rel: 'stylesheet', href: antonCss },
+        { rel: 'stylesheet', href: barlowCondensedCss },
+        { rel: 'stylesheet', href: plexMonoCss },
+        { rel: 'stylesheet', href: gameCss }
+      ]
+    };
+  },
+  component: GamePage
 });
 
-function Home() {
-  return (
-    <div className='flex min-h-[100dvh] flex-col bg-background'>
-      <main className='flex flex-1 flex-col items-center justify-center px-6 py-16 text-center sm:px-8'>
-        <h1 className='max-w-3xl text-balance text-4xl font-bold tracking-tight text-foreground sm:text-5xl md:text-6xl'>
-          {homePageTitle}
-        </h1>
-      </main>
+// The game starts itself when its entry module loads, and must only do so
+// once per page load, in the browser.
+let started = false;
 
-      <footer className='w-full border-t'>
-        <nav className='container mx-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-3 px-6 py-6 text-sm'>
-          {footerLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-muted-foreground transition-colors hover:text-foreground'
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-      </footer>
-    </div>
+function GamePage() {
+  useEffect(() => {
+    if (started || import.meta.env.SSR) return;
+    started = true;
+    import('~/game/app/game-session-bootstrap').catch((error) => {
+      const message = document.createElement('p');
+      message.style.cssText =
+        'font:16px/1.6 monospace;position:fixed;inset:30%;color:white;z-index:5';
+      message.textContent = 'Cannot load the game. ' + error.message;
+      document.body.appendChild(message);
+      console.error(error);
+    });
+  }, []);
+
+  return (
+    <>
+      <canvas id='view' aria-label='Saint-Martin station' />
+      <img id='poster' src='/title/platform.webp' alt='' />
+      <noscript>Enable JavaScript and WebGPU to enter Saint-Martin.</noscript>
+    </>
   );
 }

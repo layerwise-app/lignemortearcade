@@ -23,8 +23,9 @@ type Site = {
 
 /** What search engines and link previews read about this site. */
 export const site: Site = {
-  name: 'My App',
-  description: 'Built with Layerwise',
+  name: 'Ligne Morte Arcade',
+  description:
+    'Fight through the ruined Saint-Martin métro station in this WebGPU arcade shooter. Chain headshots, bank your score and survive the Last Train.',
   url: '',
   image: '',
   imageAlt: '',

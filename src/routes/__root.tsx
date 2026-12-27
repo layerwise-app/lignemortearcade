@@ -3,7 +3,8 @@ import {
   HeadContent,
   Outlet,
   Scripts,
-  createRootRouteWithContext
+  createRootRouteWithContext,
+  useRouterState
 } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import type * as React from 'react';
@@ -54,12 +55,14 @@ function RootComponent() {
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  // The game page ('/') has its own full-screen styles; see src/game/styles/game.css.
+  const isGame = useRouterState({ select: (s) => s.location.pathname === '/' });
   return (
-    <html lang='en' suppressHydrationWarning>
+    <html lang='en' data-game={isGame ? '' : undefined} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className={isGame ? 'boot' : undefined}>
         <ThemeProvider
           attribute='class'
           defaultTheme='system'
