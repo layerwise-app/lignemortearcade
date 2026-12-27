@@ -46,8 +46,6 @@ export const Route = createFileRoute('/')({
       links: [
         ...(tags.links ?? []),
         { rel: 'license', href: '/credits.txt' },
-        { rel: 'apple-touch-icon', href: '/touch-icon.png' },
-        { rel: 'icon', href: '/line.svg' },
         { rel: 'preload', href: '/title/platform.webp', as: 'image' },
         { rel: 'stylesheet', href: antonCss },
         { rel: 'stylesheet', href: barlowCondensedCss },
