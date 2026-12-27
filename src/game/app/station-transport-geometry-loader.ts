@@ -1,10 +1,11 @@
 import { createStationRayCaster, decodeStationGeometry } from './station-ray-geometry';
+import { locale, t } from '../i18n';
 
 export const ASSET_BASE_PATH = './';
 
 export async function fetchGameAsset(path: string): Promise<Response> {
   const response = await fetch(ASSET_BASE_PATH + path);
-  if (!response.ok) throw Error('Unable to load ' + path + '. Check your connection and reload.');
+  if (!response.ok) throw Error(t('Unable to load {path}. Check your connection and reload.', { path }));
   return response;
 }
 
@@ -42,7 +43,7 @@ export async function loadStationMeshBuffers(meta: any, withSurfaces?: boolean):
   if (typeof Worker > 'u') return decodeOnMainThread();
   let worker: Worker;
   try {
-    worker = new Worker(new URL('../workers/geometry.worker.ts', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('../workers/geometry.worker.ts', import.meta.url), { type: 'module', name: locale });
   } catch {
     return decodeOnMainThread();
   }
@@ -52,7 +53,7 @@ export async function loadStationMeshBuffers(meta: any, withSurfaces?: boolean):
         event.preventDefault();
         // The inputs are still usable here unless they were already transferred.
         if (vertexBytes.byteLength) resolve(decodeOnMainThread());
-        else reject(Error(event.message || 'Unable to decode station'));
+        else reject(Error(event.message || t('Unable to decode station')));
       };
       worker.onmessage = ({ data: message }) => {
         if (!message.ready) return message.error ? reject(Error(message.error)) : resolve(message);
@@ -105,7 +106,7 @@ export function buildStationLightGrid(lights: any[]): Uint32Array {
         if (distanceX * distanceX + distanceZ * distanceZ < light.radius * light.radius)
           reaching.push(lightIndex);
       }
-      if (reaching.length > 23) throw Error('Light grid overflow');
+      if (reaching.length > 23) throw Error(t('Light grid overflow'));
       cells.push(reaching.length, ...reaching, ...Array(23 - reaching.length).fill(0));
     }
   return new Uint32Array(cells);

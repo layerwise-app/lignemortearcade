@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { DebrisPressureField } from './skeleton-rest-train-wake-kick';
 import { describeTrainGlassHit, getHitImpactSurface } from './train-glass-station-fire';
+import { t } from '../i18n';
 
 type RandomSource = () => number;
 
@@ -607,7 +608,7 @@ export class FractureScreePool {
     const toByte = (value: number) => Math.round(clampFragmentValue(value, 0, 1) * 255);
     for (const { chip: chip, colors: colors } of this.templates) {
       const { indices: indices, normals: normals, points: points, model: model, start: start, profile: profile } = chip;
-      if (indices.length > 96) throw Error('Fracture profile too large');
+      if (indices.length > 96) throw Error(t('Fracture profile too large'));
       for (let index = 0; index < indices.length; index++) {
         const offset = (model * 96 + index) * 8;
         const colorOffset = (start + index) * 3;

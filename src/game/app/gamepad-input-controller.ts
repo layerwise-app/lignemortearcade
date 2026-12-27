@@ -1,3 +1,5 @@
+import { t, tx } from '../i18n';
+
 /** Button captions per controller family, keyed by the standard-mapping button name. */
 export const PAD_BUTTON_LABELS: Record<string, Record<string, string>> = {
   xbox: {
@@ -592,9 +594,16 @@ export function createGamepadInput(
 export function applyBindingCaptions(root: any, padLabels: any = PAD_BUTTON_LABELS[document.body.dataset.pad as any]): void {
   const captions: Record<string, string> =
     document.body?.dataset?.input === 'touch'
-      ? { G: 'Flare', E: 'Supply', R: 'Reload', B: 'Bank', T: 'Overdrive', Y: 'Roulette' }
+      ? {
+          G: tx('touch button', 'Flare'),
+          E: tx('touch button', 'Supply'),
+          R: tx('touch button', 'Reload'),
+          B: tx('touch button', 'Bank'),
+          T: tx('touch button', 'Overdrive'),
+          Y: tx('touch button', 'Roulette'),
+        }
       : padLabels
-        ? { G: padLabels.lb, E: padLabels.x, R: padLabels.x, B: padLabels.rb, T: 'D-pad ↑', Y: 'D-pad ↓' }
+        ? { G: padLabels.lb, E: padLabels.x, R: padLabels.x, B: padLabels.rb, T: t('D-pad ↑'), Y: t('D-pad ↓') }
         : {};
   for (const element of root.querySelectorAll('[data-binding]')) {
     const binding = element.dataset.binding;
@@ -607,45 +616,45 @@ export function buildPadControlsReference(layout: any, settings: any = {}): any[
   const labels = PAD_BUTTON_LABELS[layout] || PAD_BUTTON_LABELS[settings.padLayout] || PAD_BUTTON_LABELS.xbox;
   const sprintRow =
     settings.padSprint === 'auto'
-      ? ['Full tilt', 'Sprint forward']
+      ? [t('Full tilt'), t('Sprint forward')]
       : settings.padSprint === 'hold'
-        ? ['Hold ' + labels.ls, 'Sprint']
-        : ['Press ' + labels.ls, 'Toggle sprint'];
+        ? [t('Hold {button}', { button: labels.ls }), t('Sprint')]
+        : [t('Press {button}', { button: labels.ls }), t('Toggle sprint')];
   return [
     [
-      'Movement',
+      t('Movement'),
       [
-        ['Left stick', 'Move'],
-        ['Right stick', 'Look'],
+        [t('Left stick'), tx('player movement', 'Move')],
+        [t('Right stick'), tx('player movement', 'Look')],
         sprintRow,
-        [labels.b, 'Hold to crouch'],
-        [labels.a, 'Jump or climb'],
-        ['D-pad ←', 'Flashlight'],
-        [labels.view, 'Toggle HUD'],
+        [labels.b, t('Hold to crouch')],
+        [labels.a, t('Jump or climb')],
+        [t('D-pad ←'), t('Flashlight')],
+        [labels.view, t('Toggle HUD')],
       ],
     ],
     [
-      'Weapons',
+      t('Weapons'),
       [
-        [labels.rt, 'Fire'],
-        [labels.lt, 'Aim down sights'],
-        [labels.x, 'Reload or use'],
-        [labels.y, 'Previous weapon'],
-        ['D-pad →', 'Cycle four weapons'],
-        ['Press ' + labels.rs, 'Melee'],
-        [labels.lb, 'Throw flare'],
+        [labels.rt, tx('weapon action', 'Fire')],
+        [labels.lt, t('Aim down sights')],
+        [labels.x, t('Reload or use')],
+        [labels.y, t('Previous weapon')],
+        [t('D-pad →'), t('Cycle four weapons')],
+        [t('Press {button}', { button: labels.rs }), t('Melee')],
+        [labels.lb, t('Throw flare')],
       ],
     ],
     [
-      'Arcade & menus',
+      t('Arcade & menus'),
       [
-        [labels.rb, 'Bank combo bonus'],
-        ['D-pad ↑', 'Overdrive'],
-        ['D-pad ↓', 'Weapon roulette'],
-        ['Stick / D-pad', 'Navigate'],
-        [labels.a + ' / ' + labels.b, 'Choose / back'],
-        [labels.lb + ' / ' + labels.rb, 'Switch tabs'],
-        [labels.start, 'Pause or resume'],
+        [labels.rb, t('Bank combo bonus')],
+        [t('D-pad ↑'), t('Overdrive')],
+        [t('D-pad ↓'), t('Weapon roulette')],
+        [t('Stick / D-pad'), t('Navigate')],
+        [labels.a + ' / ' + labels.b, t('Choose / back')],
+        [labels.lb + ' / ' + labels.rb, t('Switch tabs')],
+        [labels.start, t('Pause or resume')],
       ],
     ],
   ];

@@ -1,7 +1,8 @@
 import { RENDER_QUALITY_TIERS } from './render-quality-governor';
 import { createArcadeScoreHud, projectSlopeToHudOffsetX } from './arcade-score-hud';
-import { WEAPON_HUD_TITLES, createStationSignalsHud, formatKillCount } from './station-signals-hud';
+import { WEAPON_HUD_TITLES, cacheHudText, createStationSignalsHud, formatKillCount } from './station-signals-hud';
 import { PAD_BUTTON_LABELS } from './gamepad-input-controller';
+import { t, tn, tx } from '../i18n';
 
 /** Turns presented frames into a frames-per-second reading roughly every 0.8 s. */
 export class FrameRateSampler {
@@ -61,12 +62,19 @@ export const formatRecordingClock = (seconds: number): string =>
 
 /** Interaction prompts: [keyboard key, label]. */
 export const INTERACTION_PROMPTS: Record<string, string[]> = {
-  ammo: ['E', 'Take ammo and a flare'],
-  health: ['E', 'First aid'],
-  extract: ['E', 'Extract'],
-  mantle: ['Space', 'Climb'],
-  empty: ['R', 'Reload'],
+  ammo: ['E', t('Take ammo and a flare')],
+  health: ['E', t('First aid')],
+  extract: ['E', t('Extract')],
+  mantle: [tx('key', 'Space'), t('Climb')],
+  empty: ['R', t('Reload')],
 };
+
+/** Texts the HUD shows every frame, translated once per value. */
+const formatWaveNumber = cacheHudText((wave) => t('Wave {wave}', { wave: padHudTwoDigits(wave) }));
+const formatBreakCountdown = cacheHudText((seconds) => t('{seconds} s', { seconds: padHudTwoDigits(seconds) }));
+const formatFlareCooldown = cacheHudText((seconds) => t('{seconds} s', { seconds: seconds }));
+const formatEnemiesLeft = cacheHudText((count) => tn('{count} left', '{count} left', count));
+const formatTunnelDistance = cacheHudText((metres) => t('North tunnel   {distance} m', { distance: metres }));
 
 export const setHudText = (element: any, text: any): void => {
   if (element.textContent !== String(text)) {
@@ -118,10 +126,16 @@ export function createCombatHudOverlay(books: any, viewport: any) {
   let padLabels: any = null;
   let usingTouch = false;
   let reticleGap = 0;
+  let shownWave = -1;
+  let shownWaves = -1;
+  let waveProgress = '';
   const emptyHint = (): string =>
     usingTouch
-      ? 'Swap weapons or tap Supply at an amber crate'
-      : 'Empty  ·  ' + (padLabels?.y || 'Q') + ' Switch  ·  ' + (padLabels?.x || 'E') + ' at amber crate';
+      ? t('Swap weapons or tap Supply at an amber crate')
+      : t('Empty  ·  {switchKey} Switch  ·  {useKey} at amber crate', {
+          switchKey: padLabels?.y || 'Q',
+          useKey: padLabels?.x || 'E',
+        });
 
   function setDevice(device: any): void {
     const showingEmptyHint = noticeText === emptyHint();
@@ -173,16 +187,16 @@ export function createCombatHudOverlay(books: any, viewport: any) {
     }
     for (const event of game.events) {
       if (event.type === 'supply') {
-        tell(event.kind === 'ammo' ? 'Ammo and flares replenished' : 'Health restored', time);
+        tell(event.kind === 'ammo' ? t('Ammo and flares replenished') : t('Health restored'), time);
       }
       if (event.type === 'throw' && state.mode === 'arcade' && state.wave === 1) {
-        tell('Lure the pack. Shoot the flare.', time, 2.41);
+        tell(t('Lure the pack. Shoot the flare.'), time, 2.41);
       }
       if (event.type === 'extract') {
-        tell('Reach the north tunnel', time, 3.8);
+        tell(t('Reach the north tunnel'), time, 3.8);
       }
       if (event.type === 'wave' && state.mode !== 'arcade') {
-        tell('Wave ' + padHudTwoDigits(state.wave), time, 1.67);
+        tell(formatWaveNumber(state.wave), time, 1.67);
       }
       if (event.type === 'dry' && state.reserve === 0) {
         tell(emptyHint(), time, 2.2);
@@ -195,28 +209,38 @@ export function createCombatHudOverlay(books: any, viewport: any) {
       setHudText(byId.elapsed, formatRecordingClock(time));
       const phase = state.phase;
       const lastTrainWave = phase === 'wave' && game.line.last;
+      if (state.waves && (state.wave !== shownWave || state.waves !== shownWaves)) {
+        shownWave = state.wave;
+        shownWaves = state.waves;
+        waveProgress = t('Wave {wave} / {total}', {
+          wave: padHudTwoDigits(state.wave),
+          total: padHudTwoDigits(state.waves),
+        });
+      }
       const phaseLabel = lastTrainWave
         ? game.options.blackout
-          ? 'Blackout'
-          : 'Last Train'
+          ? tx('HUD phase', 'Blackout')
+          : tx('HUD phase', 'Last Train')
         : phase === 'break'
-          ? 'Next wave'
+          ? tx('HUD phase', 'Next wave')
           : phase === 'explore'
-            ? 'Explore'
+            ? tx('HUD phase', 'Explore')
             : phase === 'extract'
-              ? 'Extract'
-              : 'Wave ' + padHudTwoDigits(state.wave) + (state.waves ? ' / ' + padHudTwoDigits(state.waves) : '');
+              ? tx('HUD phase', 'Extract')
+              : state.waves
+                ? waveProgress
+                : formatWaveNumber(state.wave);
       setHudText(byId.phase, phaseLabel);
       setHudText(
         byId.remaining,
         lastTrainWave
           ? game.line.assault
             ? formatKillCount(game.arcade.trainKills)
-            : 'Wave ' + padHudTwoDigits(state.wave)
+            : formatWaveNumber(state.wave)
           : phase === 'break'
-            ? padHudTwoDigits(Math.ceil(state.countdown)) + ' s'
+            ? formatBreakCountdown(Math.ceil(state.countdown))
             : phase === 'wave'
-              ? state.remaining + ' left'
+              ? formatEnemiesLeft(state.remaining)
               : '',
       );
       byId.remaining.hidden = !byId.remaining.textContent;
@@ -228,7 +252,7 @@ export function createCombatHudOverlay(books: any, viewport: any) {
     byId.stamina.style.opacity = state.stamina >= 1 ? 0 : 1;
     byId.equipment.classList.toggle('empty', state.flares === 0);
     byId.fuses.dataset.count = state.flares;
-    setHudText(byId.flare, state.flareCooldown > 0 ? Math.ceil(state.flareCooldown) + ' s' : 'FLARE');
+    setHudText(byId.flare, state.flareCooldown > 0 ? formatFlareCooldown(Math.ceil(state.flareCooldown)) : t('FLARE'));
     const unlimitedAmmo = game.arsenal.unlimited;
     setHudText(byId.ammo, unlimitedAmmo ? '∞' : padHudTwoDigits(state.ammo));
     byId.reserve.hidden = unlimitedAmmo;
@@ -249,7 +273,7 @@ export function createCombatHudOverlay(books: any, viewport: any) {
         byId.use,
         padLabels ? (actionPrompt === 'mantle' ? padLabels.a : padLabels.x) : INTERACTION_PROMPTS[actionPrompt]?.[0] || '',
       );
-      setHudText(byId.context, INTERACTION_PROMPTS[actionPrompt]?.[1] || 'Reloading');
+      setHudText(byId.context, INTERACTION_PROMPTS[actionPrompt]?.[1] || t('Reloading'));
     }
     byId.notice.hidden = time > noticeUntil || !noticeText;
     if (!byId.notice.hidden) {
@@ -309,7 +333,7 @@ export function createCombatHudOverlay(books: any, viewport: any) {
       const deltaZ = state.target.z - camera.z;
       byId.waypoint.firstElementChild.style.transform =
         'rotate(' + (Math.atan2(deltaX, -deltaZ) + camera.yaw) + 'rad)';
-      setHudText(byId.waypoint.lastElementChild, 'North tunnel   ' + Math.ceil(Math.hypot(deltaX, deltaZ)) + ' m');
+      setHudText(byId.waypoint.lastElementChild, formatTunnelDistance(Math.ceil(Math.hypot(deltaX, deltaZ))));
     }
   }
 
@@ -345,7 +369,7 @@ export function createCombatHudOverlay(books: any, viewport: any) {
     debug() {
       fpsReadout.hidden = !fpsReadout.hidden;
       fpsSampler.reset();
-      fpsReadout.textContent = 'Measuring…';
+      fpsReadout.textContent = t('Measuring…');
     },
   };
 }

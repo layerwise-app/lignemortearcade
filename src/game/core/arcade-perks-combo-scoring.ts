@@ -1,5 +1,6 @@
 import { clonePoint3, createSimRandom, horizontalDistance } from './sim-math-box-colliders';
 import { dailyChallengeBonusForDay } from './daily-challenge-replay-codec';
+import { formatNumber, t, tx } from '../i18n';
 
 interface ArcadePerkInfo {
   name: string;
@@ -16,98 +17,98 @@ interface ScoreExtra {
 
 export const ARCADE_PERKS: Record<string, ArcadePerkInfo> = {
   power: {
-    name: "Stopping power",
+    name: t("Stopping power"),
     icon: "rounds",
-    group: "Weapons",
+    group: t("Weapons"),
     cap: 3,
-    desc: "+15% damage with guns and melee attacks.",
+    desc: t("+15% damage with guns and melee attacks."),
   },
   steady: {
-    name: "Steady grip",
+    name: t("Steady grip"),
     icon: "grip",
-    group: "Weapons",
+    group: t("Weapons"),
     cap: 3,
-    desc: "Reduce spread and recoil by 20%.",
+    desc: t("Reduce spread and recoil by 20%."),
   },
   fast: {
-    name: "Quick hands",
+    name: t("Quick hands"),
     icon: "speed",
-    group: "Weapons",
+    group: t("Weapons"),
     cap: 3,
-    desc: "Reload every weapon 18% faster.",
+    desc: t("Reload every weapon 18% faster."),
   },
   time: {
-    name: "Extra stop",
+    name: t("Extra stop"),
     icon: "clock",
-    group: "Combo",
+    group: t("Combo"),
     cap: 3,
-    desc: "Add half a second to every combo window.",
+    desc: t("Add half a second to every combo window."),
   },
   wager: {
-    name: "High stakes",
+    name: t("High stakes"),
     icon: "bank",
-    group: "Score",
+    group: t("Score"),
     cap: 3,
-    desc: "Add 10% of each chained kill to the amount you can bank.",
+    desc: t("Add 10% of each chained kill to the amount you can bank."),
   },
   storm: {
-    name: "Long fuse",
+    name: t("Long fuse"),
     icon: "bolt",
-    group: "Overdrive",
+    group: t("Overdrive"),
     cap: 3,
-    desc: "Keep unlimited ammo and bonus damage for 2 more seconds.",
+    desc: t("Keep unlimited ammo and bonus damage for 2 more seconds."),
   },
   mend: {
-    name: "Second wind",
+    name: t("Second wind"),
     icon: "cross",
-    group: "Recovery",
+    group: t("Recovery"),
     cap: 2,
-    desc: "Restore 2 health for each headshot kill and 5 for melee.",
+    desc: t("Restore 2 health for each headshot kill and 5 for melee."),
   },
   flares: {
-    name: "Signal case",
+    name: t("Signal case"),
     icon: "flare",
-    group: "Equipment",
+    group: t("Equipment"),
     cap: 1,
-    desc: "Refill both flares now. Gain one more after every wave.",
+    desc: t("Refill both flares now. Gain one more after every wave."),
   },
   jackpot: {
-    name: "Double down",
+    name: t("Double down"),
     icon: "die",
-    group: "Roulette",
+    group: t("Roulette"),
     cap: 1,
-    desc: "Double the bonus for every successful weapon challenge.",
+    desc: t("Double the bonus for every successful weapon challenge."),
   },
   kit: {
-    name: "Trauma kit",
+    name: t("Trauma kit"),
     icon: "cross",
-    group: "Instant",
-    desc: "Return to 100 health before the next wave.",
+    group: tx('upgrade category', "Instant"),
+    desc: t("Return to 100 health before the next wave."),
   },
-  ammo: { name: "Armoury", icon: "rounds", group: "Instant", desc: "Fill reserve ammo and both flares." },
+  ammo: { name: t("Armoury"), icon: "rounds", group: tx('upgrade category', "Instant"), desc: t("Fill reserve ammo and both flares.") },
   charge: {
-    name: "Full charge",
+    name: t("Full charge"),
     icon: "bolt",
-    group: "Instant",
-    desc: "Store a full Overdrive charge. Press T to use it.",
+    group: tx('upgrade category', "Instant"),
+    desc: t("Store a full Overdrive charge. Press {key} to use it.", { key: 'T' }),
   },
   boost: {
-    name: "Rush hour",
+    name: t("Rush hour"),
     icon: "speed",
-    group: "Instant",
-    desc: "Extra 5 seconds of Overdrive at the next wave start.",
+    group: tx('upgrade category', "Instant"),
+    desc: t("Extra 5 seconds of Overdrive at the next wave start."),
   },
   credit: {
-    name: "Express fare",
+    name: t("Express fare"),
     icon: "bank",
-    group: "Instant",
-    desc: "Secure 1,000 points per wave cleared.",
+    group: tx('upgrade category', "Instant"),
+    desc: t("Secure {points} points per wave cleared.", { points: formatNumber(1e3) }),
   },
   zone: {
-    name: "Long stay",
+    name: t("Long stay"),
     icon: "target",
-    group: "Bonus zones",
-    desc: "The next double-score zone lasts an extra 20 seconds.",
+    group: t("Bonus zones"),
+    desc: t("The next double-score zone lasts an extra 20 seconds."),
   },
 };
 export const WEAPON_PERK_IDS = ['power', 'steady', 'fast'];
@@ -130,7 +131,7 @@ export const BONUS_ZONE_SPOTS = [
   [-17.35, -11.1],
   [12, 4.75],
 ];
-export const stationAreaLabel = (x: number) => (x < -10 ? 'Concourse' : x > 10 ? 'Ticket hall' : x < 0 ? 'West platform' : 'East platform');
+export const stationAreaLabel = (x: number) => (x < -10 ? t('Concourse') : x > 10 ? t('Ticket hall') : x < 0 ? t('West platform') : t('East platform'));
 
 /** Arcade mode rules that sit beside the combo: perks, Overdrive, weapon roulette, bonus zones, banking. */
 export class ArcadeRules {
@@ -387,6 +388,63 @@ export const KILL_SCORE_TABLE: Record<string, [number, string]> = {
   explosion: [225, "BLAST KILL"],
   environment: [195, "HAZARD"],
 };
+/**
+ * What the HUD shows for each score label. The labels themselves stay as they are:
+ * the HUD and the sound cues compare them.
+ */
+const SCORE_LABEL_TEXT: Record<string, string> = {
+  HEADSHOT: t('HEADSHOT'),
+  CHEST: tx('score callout, kill by a chest hit', 'CHEST'),
+  'GUT SHOT': t('GUT SHOT'),
+  'ARM SHOT': t('ARM SHOT'),
+  'LEG SHOT': t('LEG SHOT'),
+  MELEE: t('MELEE'),
+  'FLARE KILL': t('FLARE KILL'),
+  'RUN OVER': t('RUN OVER'),
+  IGNITED: t('IGNITED'),
+  'BLAST KILL': t('BLAST KILL'),
+  HAZARD: tx('score callout, kill by the surroundings', 'HAZARD'),
+  'EXPRESS FARE': t('EXPRESS FARE'),
+  BANKED: t('BANKED'),
+  'LAST TRAIN SURVIVED': t('LAST TRAIN SURVIVED'),
+  BRUTE: t('BRUTE'),
+  RUNNER: t('RUNNER'),
+  'POINT BLANK': t('POINT BLANK'),
+  'LONG SHOT': t('LONG SHOT'),
+  'LAST ROUND': t('LAST ROUND'),
+  PIERCING: tx('score callout, shot through cover or another enemy', 'PIERCING'),
+  'JUMP SHOT': t('JUMP SHOT'),
+  DAILY: tx('score callout, daily challenge bonus', 'DAILY'),
+  COUNTER: tx('score callout, kill of an attacking enemy', 'COUNTER'),
+  AMBUSH: t('AMBUSH'),
+  'MULTI KILL': t('MULTI KILL'),
+  'DOUBLE KILL': t('DOUBLE KILL'),
+  BLITZ: tx('score callout, three fast kills', 'BLITZ'),
+  'RAPID KILL': t('RAPID KILL'),
+  CLUTCH: tx('score callout, kill at low health', 'CLUTCH'),
+  OVERDRIVE: t('OVERDRIVE'),
+  SUPERCHARGED: t('SUPERCHARGED'),
+  GUARD: tx('score callout, enemy type', 'GUARD'),
+  INSPECTOR: tx('score callout, enemy type', 'INSPECTOR'),
+  CRAWLER: tx('score callout, enemy type', 'CRAWLER'),
+  CLIMBER: tx('score callout, enemy type', 'CLIMBER'),
+  'AIR INTERCEPT': t('AIR INTERCEPT'),
+  'ARMOUR BREAK': t('ARMOUR BREAK'),
+  ROULETTE: t('ROULETTE'),
+  'ZONE ×2': t('ZONE ×2'),
+  UNTOUCHED: t('UNTOUCHED'),
+  'TIME BONUS': t('TIME BONUS'),
+  'PERFECT WAVE': t('PERFECT WAVE'),
+  'WAVE CLEAR': t('WAVE CLEAR'),
+};
+const TRAIN_BONUS_LABEL_PREFIX = 'TRAIN ×';
+
+/** The text to show for the `label` of a score event or of one of its extras. */
+export const scoreLabelText = (label: string): string =>
+  SCORE_LABEL_TEXT[label] ??
+  (label.startsWith(TRAIN_BONUS_LABEL_PREFIX)
+    ? t('TRAIN ×{multiplier}', { multiplier: label.slice(TRAIN_BONUS_LABEL_PREFIX.length) })
+    : label);
 /** Combo count at which each multiplier level is reached. */
 export const COMBO_MULTIPLIER_STEPS = [1, 2, 3, 5, 7, 10, 14, 18];
 

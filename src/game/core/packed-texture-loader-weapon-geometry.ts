@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Texture } from 'three';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { TEXTURE_PACK_INDEX } from './texture-pack-index';
+import { t } from '../i18n';
 
 interface TexturePackDownload {
   data: Promise<any>;
@@ -28,7 +29,7 @@ export async function fetchBlobWithRetry(url: string, expectedSize?: number): Pr
       if (expectedSize && expectedSize !== blob.size) throw Error('Incomplete file');
       return blob;
     } catch {
-      if (attempt === 2) throw Error('Could not load station textures. Check your connection and reload.');
+      if (attempt === 2) throw Error(t('Could not load station textures. Check your connection and reload.'));
       await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 580 + Math.random() * 180));
     }
 }
@@ -187,7 +188,7 @@ export const WEAPON_ASSET_URL = './weapon/';
 export function parseWeaponGeometryHeader(buffer: ArrayBuffer): any {
   const headerLength = new DataView(buffer).getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headerLength)));
-  if (header.version !== 1 && header.version !== 2) throw Error('Unsupported weapon geometry version');
+  if (header.version !== 1 && header.version !== 2) throw Error(t('Unsupported weapon geometry version'));
   return { ...header, offset: 4 + ((headerLength + 3) & -4) };
 }
 
@@ -231,7 +232,7 @@ export function buildWeaponPartGroups(buffer: ArrayBuffer, materials: any): Reco
     group.name = part;
     group.add(mesh);
   }
-  if (cursor !== buffer.byteLength) throw Error('Incomplete weapon asset');
+  if (cursor !== buffer.byteLength) throw Error(t('Incomplete weapon asset'));
   return parts;
 }
 

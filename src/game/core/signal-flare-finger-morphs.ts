@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, Group, LatheGeometry, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector2, Vector3 } from 'three';
 import { smoothstepRange } from './weapon-viewmodel-pose';
 import { cloneDynamicWeaponGeometry } from './packed-texture-loader-weapon-geometry';
+import { t } from '../i18n';
 
 /** Lathe profile of the flare tube: [height mm, radius mm, colour]. */
 export const SIGNAL_FLARE_TUBE_PROFILE: [number, number, number][] = [
@@ -228,7 +229,7 @@ export function createTriggerFingerBlend(finger: any, restFinger: any): (blend: 
   const baseNormals = normal.array.slice();
   const restPositions = restAttributes.position.array;
   const restNormals = restAttributes.normal.array;
-  if (basePositions.length !== restPositions.length) throw Error('Incompatible trigger finger geometry');
+  if (basePositions.length !== restPositions.length) throw Error(t('Incompatible trigger finger geometry'));
   const bulge = new Float32Array(position.count);
   for (let vertex = 0; vertex < bulge.length; vertex++) {
     const z = basePositions[3 * vertex + 2];

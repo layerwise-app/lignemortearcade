@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 export const elementById = (id: string): any => document.getElementById(id);
 /** True when the element exists, is enabled and is laid out. */
 export const isFocusableControl = (element: any): boolean => element && !element.disabled && element.offsetWidth > 0;
@@ -52,7 +54,7 @@ export function createMenuPadNavigation(menu: any, ui: any) {
       tag.addEventListener('blur', cancelEditOnBlur);
       tag.value = (tag.value + 'AAA').slice(0, 3);
       tag.classList.add('editing');
-      status.textContent = '↑↓ Letter   ←→ Move';
+      status.textContent = t('↑↓ Letter   ←→ Move');
     }
     tag.setSelectionRange(tagEdit.index, tagEdit.index + 1);
   }

@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 /** Timing of one GPU frame, in milliseconds. */
 interface FrameTiming {
   total: number;
@@ -121,7 +123,7 @@ export class GpuSubmitBacklog {
 
 export const RENDER_QUALITY_TIERS = [
   {
-    name: "Performance",
+    name: t("Performance"),
     rate: 0.6,
     shadow: 832,
     pitch: 14,
@@ -133,7 +135,7 @@ export const RENDER_QUALITY_TIERS = [
     patches: 0,
   },
   {
-    name: "Low",
+    name: t("Low"),
     rate: 0.774,
     shadow: 1024,
     pitch: 12,
@@ -145,7 +147,7 @@ export const RENDER_QUALITY_TIERS = [
     patches: 24,
   },
   {
-    name: "Balanced",
+    name: t("Balanced"),
     rate: 0.91,
     shadow: 1280,
     pitch: 9,
@@ -157,7 +159,7 @@ export const RENDER_QUALITY_TIERS = [
     patches: 40,
   },
   {
-    name: "Cinematic",
+    name: t("Cinematic"),
     rate: 1,
     shadow: 1536,
     pitch: 7,

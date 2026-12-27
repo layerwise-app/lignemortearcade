@@ -1,6 +1,10 @@
 import { TROPHY_ICON_SVG, formatScoreNumber, isPracticeRun } from './arcade-score-hud';
 import { REPLAY_MAX_BYTES, createReplayRecorder, dailyChallengeBonusForDay, formatUtcDay } from '../core/daily-challenge-replay-codec';
 import { applyBindingCaptions } from './gamepad-input-controller';
+import { formatNumber, t, tx } from '../i18n';
+
+/** The letter that marks a Hard mode run in the tables; the caption below them explains it. */
+const HARD_MODE_MARK = 'H';
 
 /** One saved run in the personal or station high-score table. */
 interface ScoreRecord {
@@ -62,13 +66,20 @@ export const renderScoreTableHtml = (
   personal: boolean,
   day: string | null,
 ): string => {
-  const runLabel = day ? 'a Daily challenge' : 'an Arcade run';
   if (!rows.length)
     return (
       '<p class="vacant">' +
       TROPHY_ICON_SVG +
-      '<b>First place is open</b><span>' +
-      (personal ? 'Finish ' + runLabel + ' to set your first score.' : 'Post a score after ' + runLabel + ' to claim it.') +
+      '<b>' +
+      t('First place is open') +
+      '</b><span>' +
+      (personal
+        ? day
+          ? t('Finish a Daily challenge to set your first score.')
+          : t('Finish an Arcade run to set your first score.')
+        : day
+          ? t('Post a score after a Daily challenge to claim it.')
+          : t('Post a score after an Arcade run to claim it.')) +
       '</span></p>'
     );
   const renderRow = ({ name: name, total: total, combo: combo, wave: wave, difficulty: difficulty }: ScoreRecord, index: number) =>
@@ -78,7 +89,7 @@ export const renderScoreTableHtml = (
     padTwoDigitsArcadeScore(index + 1) +
     '</td><td>' +
     padScoreInitials(name) +
-    (difficulty === 'hard' ? '<i>H</i>' : '') +
+    (difficulty === 'hard' ? '<i>' + HARD_MODE_MARK + '</i>' : '') +
     '</td><td>' +
     padTwoDigitsArcadeScore(wave) +
     '</td><td>' +
@@ -87,7 +98,15 @@ export const renderScoreTableHtml = (
     formatScoreNumber(total) +
     '</td></tr>';
   return (
-    '<table class="ranks"><thead><tr><th>#</th><th>ID</th><th>Wave</th><th>Combo</th><th>Score</th></tr></thead><tbody>' +
+    '<table class="ranks"><thead><tr><th>#</th><th>' +
+    tx('score table column, player initials', 'ID') +
+    '</th><th>' +
+    tx('score table column', 'Wave') +
+    '</th><th>' +
+    tx('score table column', 'Combo') +
+    '</th><th>' +
+    tx('score table column', 'Score') +
+    '</th></tr></thead><tbody>' +
     rows.map(renderRow).join('') +
     '</tbody></table>'
   );
@@ -151,11 +170,15 @@ export function createArcadeScoreKeeper(storage?: any) {
       return;
     }
     panel.innerHTML =
-      '<div class="mark">Practice · Unranked</div><div class="final-score">' +
+      '<div class="mark">' +
+      t('Practice · Unranked') +
+      '</div><div class="final-score">' +
       formatScoreNumber(game.score.total) +
       '</div><div class="final-grade">' +
-      (game.options.blackout ? 'Blackout · 20' : game.options.train ? 'Last Train' : 'First Service') +
-      '<span>Best combo   ' +
+      (game.options.blackout ? t('Blackout · 20') : game.options.train ? t('Last Train') : t('First Service')) +
+      '<span>' +
+      t('Best combo') +
+      '   ' +
       padTwoDigitsArcadeScore(game.score.bestCombo) +
       '</span></div>';
   }
@@ -336,35 +359,42 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
               '" data-book="' +
               tab +
               '">' +
-              ({ personal: 'Personal', station: 'Station', rules: 'Scoring' } as any)[tab] +
+              (
+                {
+                  personal: tx('score table tab', 'Personal'),
+                  station: tx('score table tab', 'Station'),
+                  rules: tx('score table tab', 'Scoring'),
+                } as any
+              )[tab] +
               '</button>',
           )
           .join('') +
         '</div><div class="date-row"><b>' +
-        (day ? 'Daily · ' + day + ' UTC' : 'Arcade · All time') +
+        (day ? t('Daily · {day} UTC', { day: day }) : t('Arcade · All time')) +
         '</b><button data-switch-day>' +
-        (day ? 'All time' : 'Daily challenge') +
+        (day ? t('All time') : t('Daily challenge')) +
         '  ›</button></div>' +
         (dailyOffer && book !== 'rules'
-          ? '<div class="offer">' + dailyOffer.title + '<span>+' + dailyOffer.points + ' ' + dailyOffer.text + '</span></div>'
+          ? '<div class="offer">' + dailyOffer.title + '<span>' + dailyOffer.reward + '</span></div>'
           : '') +
         (book === 'rules' ? SCORING_RULES_HTML : renderScoreTableHtml((personal ? records : stationScores) as ScoreRecord[], highlighted, personal, day));
       if (book === 'rules') {
         applyBindingCaptions(list);
         if (dailyOffer)
           list.querySelector('[data-daily-rule]').textContent =
-            dailyOffer.title + ' · +' + dailyOffer.points + ' ' + dailyOffer.text + '. Resets at midnight UTC.';
+            t('{title} · {reward}. Resets at midnight UTC.', { title: dailyOffer.title, reward: dailyOffer.reward });
       }
       list.querySelector('[data-switch-day]').onclick = onSwitchDay;
       panel.querySelector('#caption').textContent =
         book === 'rules'
           ? SCORING_RULES_CAPTION
           : (personal
-              ? 'Best ten runs on this browser.'
+              ? t('Best ten runs on this browser.')
               : stationStale
-                ? 'Last known station scores. Reopen to refresh.'
-                : 'Top ten verified runs on this game server.') +
-            (day ? '   Same seed, Normal difficulty.' : '   H marks Hard mode.');
+                ? t('Last known station scores. Reopen to refresh.')
+                : t('Top ten verified runs on this game server.')) +
+            '   ' +
+            (day ? t('Same seed, Normal difficulty.') : t('{mark} marks Hard mode.', { mark: HARD_MODE_MARK }));
       for (const tabButton of list.querySelectorAll('[data-book]'))
         tabButton.onclick = () => {
           book = tabButton.dataset.book;
@@ -393,30 +423,37 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
     const entry: any = currentEntry;
     const previousBest = entry?.old ?? personalBest();
     const isPersonalBest = final && score.total > previousBest;
-    const runLabel = day ? 'Daily ' + day.slice(5) : game.hud.difficulty === 'hard' ? 'Hard' : 'Normal';
+    const runLabel = day
+      ? t('Daily {date}', { date: day.slice(5) })
+      : game.hud.difficulty === 'hard'
+        ? tx('difficulty', 'Hard')
+        : tx('difficulty', 'Normal');
     panel.innerHTML =
       '<div class="mark">' +
       TROPHY_ICON_SVG +
-      (isPersonalBest ? 'New personal best' : final ? 'Final score' : 'Score') +
+      (isPersonalBest ? t('New personal best') : final ? t('Final score') : t('Score')) +
       '</div><div class="final-score">' +
       formatScoreNumber(score.total) +
-      '</div><div class="final-grade">Wave ' +
-      padTwoDigitsArcadeScore(game.hud.wave) +
+      '</div><div class="final-grade">' +
+      t('Wave {wave}', { wave: padTwoDigitsArcadeScore(game.hud.wave) }) +
       ' · ' +
       runLabel +
-      '<span>Best combo   ' +
+      '<span>' +
+      t('Best combo') +
+      '   ' +
       padTwoDigitsArcadeScore(score.bestCombo) +
       '</span></div><div class="score-comparison"><span>' +
       (isPersonalBest && previousBest
-        ? '+' + formatScoreNumber(score.total - previousBest) + ' over personal best'
-        : 'Personal best ' + formatScoreNumber(personalBest())) +
+        ? t('+{points} over personal best', { points: formatScoreNumber(score.total - previousBest) })
+        : t('Personal best {points}', { points: formatScoreNumber(personalBest()) })) +
       '</span><span></span></div>';
     if (game.arcade) {
       const { banked: banked, lost: lost } = game.arcade;
       const bonusText = final
-        ? (banked ? 'Banked ' + formatScoreNumber(banked) : '') + (lost ? (banked ? '   /   ' : '') + 'Unbanked ' + formatScoreNumber(lost) : '')
+        ? (banked ? t('Banked {points}', { points: formatScoreNumber(banked) }) : '') +
+          (lost ? (banked ? '   /   ' : '') + t('Unbanked {points}', { points: formatScoreNumber(lost) }) : '')
         : dailyOffer
-          ? 'Daily   /   +' + dailyOffer.points + ' ' + dailyOffer.text
+          ? tx('daily challenge', 'Daily') + '   /   ' + dailyOffer.reward
           : '';
       if (bonusText) {
         const bonusLine = document.createElement('div');
@@ -428,7 +465,7 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
     const stationLabel = panel.querySelector('.score-comparison span:last-child');
     let postButton: any;
     refreshResult = () => {
-      stationLabel.textContent = stationBest() ? 'Station best ' + formatScoreNumber(stationBest()) : '';
+      stationLabel.textContent = stationBest() ? t('Station best {points}', { points: formatScoreNumber(stationBest()) }) : '';
       if (postButton) postButton.hidden = stationScores === null || (!entry.posted && !replay?.complete);
     };
     refreshResult();
@@ -436,13 +473,28 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
     const initialsRow = document.createElement('div');
     initialsRow.id = 'initials';
     initialsRow.innerHTML =
-      '<label for="tag">Initials</label><input id="tag" type="text" maxlength="3" spellcheck="false" aria-label="Score initials" autocomplete="off"><span id="standing" role="status"></span><button id="submitScore" title="Verify this game replay on this server and post your initials and score">Post score</button>';
+      '<label for="tag">' +
+      t('Initials') +
+      '</label><input id="tag" type="text" maxlength="3" spellcheck="false" aria-label="' +
+      t('Score initials') +
+      '" autocomplete="off"><span id="standing" role="status"></span><button id="submitScore" title="' +
+      t('Verify this game replay on this server and post your initials and score') +
+      '">' +
+      t('Post score') +
+      '</button>';
     const initialsInput: any = initialsRow.querySelector('input');
     const standing: any = initialsRow.querySelector('span');
     postButton = initialsRow.querySelector('button');
     const showStanding = (): void => {
-      const rankText = entry.rank > 10 ? 'Outside top 10' : '#' + padTwoDigitsArcadeScore(entry.rank) + (entry.saved ? ' personal' : ' session');
-      standing.textContent = entry.overlong ? rankText + ' · Over ' + REPLAY_MAX_BYTES / 1048576 + ' MiB upload limit' : rankText;
+      const rankText =
+        entry.rank > 10
+          ? t('Outside top 10')
+          : entry.saved
+            ? t('#{rank} personal', { rank: padTwoDigitsArcadeScore(entry.rank) })
+            : t('#{rank} session', { rank: padTwoDigitsArcadeScore(entry.rank) });
+      standing.textContent = entry.overlong
+        ? rankText + ' · ' + t('Over {size} MiB upload limit', { size: REPLAY_MAX_BYTES / 1048576 })
+        : rankText;
     };
     showStanding();
     initialsInput.value = playerName;
@@ -468,9 +520,9 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
     postButton.onclick = async () => {
       if (entry.posting || entry.posted || currentEntry !== entry || !replay?.complete || postButton.hidden) return;
       initialsInput.disabled = postButton.disabled = entry.posting = true;
-      postButton.textContent = 'Checking…';
+      postButton.textContent = t('Checking…');
       standing.textContent = '';
-      let failureText = 'Offline';
+      let failureText = t('Offline');
       try {
         const response = await fetch(scoresUrl, {
           method: 'POST',
@@ -488,10 +540,10 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
           },
           body: replay.encode(),
         });
-        if (response.status === 410) failureText = 'Day closed';
-        if (response.status === 413) failureText = 'Replay too large';
-        if (response.status === 429) failureText = 'Station busy';
-        if (response.status === 422) failureText = 'Unverified';
+        if (response.status === 410) failureText = t('Day closed');
+        if (response.status === 413) failureText = t('Replay too large');
+        if (response.status === 429) failureText = t('Station busy');
+        if (response.status === 422) failureText = t('Unverified');
         if (!response.ok) throw Error('Replay unavailable');
         const payload: any = await response.json();
         if (currentEntry !== entry) {
@@ -502,16 +554,17 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
         entry.posted = true;
         replay = null;
         postedRow = (stationScores as any)[payload.rank - 1];
-        postButton.textContent = payload.rank <= 10 ? 'Station #' + padTwoDigitsArcadeScore(payload.rank) : 'Station >10';
-        postButton.title = payload.rank <= 10 ? 'Verified station score' : 'Verified outside the station top ten';
-        if (postedRow && postedRow.name !== entry.row.name) standing.textContent = 'Posted as ' + padScoreInitials(postedRow.name);
+        postButton.textContent =
+          payload.rank <= 10 ? t('Station #{rank}', { rank: padTwoDigitsArcadeScore(payload.rank) }) : t('Station >10');
+        postButton.title = payload.rank <= 10 ? t('Verified station score') : t('Verified outside the station top ten');
+        if (postedRow && postedRow.name !== entry.row.name) standing.textContent = t('Posted as {name}', { name: padScoreInitials(postedRow.name) });
         else showStanding();
         refreshList?.();
       } catch {
         if (currentEntry !== entry) return;
         standing.textContent = failureText;
         initialsInput.disabled = postButton.disabled = false;
-        postButton.textContent = 'Retry post';
+        postButton.textContent = t('Retry post');
       } finally {
         entry.posting = false;
       }
@@ -546,26 +599,28 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
   };
 }
 
-export const SCORING_RULES_CAPTION = 'Hard mode adds 25% to base points. The clock stops between waves.';
+const bindingKey = (key: string): string => '<span data-binding="' + key + '">' + key + '</span>';
+
+export const SCORING_RULES_CAPTION = t('Hard mode adds 25% to base points. The clock stops between waves.');
 export const SCORING_RULES_HTML = `<div class="rules"><section>
-  <h3>Kill points</h3>
-  <div class="points"><span>Melee <b>300</b></span><span>Head <b>260</b></span><span>Chest <b>140</b></span><span>Gut <b>120</b></span><span>Arm <b>80</b></span><span>Leg <b>60</b></span></div>
-  <h3>Keep the combo alive</h3>
-  <p>Kill before the bar runs out. Reach these kill counts to raise your multiplier. Hits on a heavy buy time.</p>
+  <h3>${t('Kill points')}</h3>
+  <div class="points"><span>${tx('kill type', 'Melee')} <b>300</b></span><span>${tx('body part hit', 'Head')} <b>260</b></span><span>${tx('body part hit', 'Chest')} <b>140</b></span><span>${tx('body part hit', 'Gut')} <b>120</b></span><span>${tx('body part hit', 'Arm')} <b>80</b></span><span>${tx('body part hit', 'Leg')} <b>60</b></span></div>
+  <h3>${t('Keep the combo alive')}</h3>
+  <p>${t('Kill before the bar runs out. Reach these kill counts to raise your multiplier. Hits on a heavy buy time.')}</p>
   <div class="stops">${[1, 2, 3, 5, 7, 10, 14, 18].map((kills, index) => "<div><b>×" + (index + 1) + "</b>" + kills + "</div>").join("")}</div>
-  <h3>Stack bonuses</h3>
-  <p>Fight inside a marked zone for double points. Rapid kills, point-blank shots and long headshots pay extra. Throw a flare with <span data-binding="G">G</span> to lure a pack. Shoot it for 180 per kill.</p>
-  <h3>Find ammo</h3>
-  <p>Press <span data-binding="E">E</span> at an amber crate for all four guns and a flare. Crates recharge in 28s. Each wave clear tops up reserves. Use <span data-binding="R">R</span> to reload.</p>
-  </section><section><h3>Bank or risk it</h3>
-  <p>Your second kill starts a bonus. You lose it if the combo expires or you die. No target in sight? Press <span data-binding="B">B</span> to bank it and return to ×1. Your kill points are safe.</p>
-  <h3>Overdrive</h3>
-  <p>Each kill at ×8 adds 25% charge. Banking keeps it. At 100%, press <span data-binding="T">T</span> for 7s of unlimited ammo, 35% more gun damage and +75 per kill.</p>
-  <h3>Roulette</h3>
-  <p>Press <span data-binding="Y">Y</span> and switch to the gun shown. Get 3 kills in 10s for 3,000 + 250 per wave, before multipliers. A miss costs nothing.</p>
-  <h3>Last Train</h3>
-  <p>Every fifth wave gives 60s of unlimited ammo. Kill rewards climb from ×1 to ×4 in 15s steps.</p>
-  <h3>Daily challenge</h3>
-  <p data-daily-rule>Same run, same bonus, Normal difficulty. New table at midnight UTC.</p>
+  <h3>${t('Stack bonuses')}</h3>
+  <p>${t('Fight inside a marked zone for double points. Rapid kills, point-blank shots and long headshots pay extra. Throw a flare with {key} to lure a pack. Shoot it for 180 per kill.', { key: bindingKey('G') })}</p>
+  <h3>${t('Find ammo')}</h3>
+  <p>${t('Press {use} at an amber crate for all four guns and a flare. Crates recharge in 28s. Each wave clear tops up reserves. Use {reload} to reload.', { use: bindingKey('E'), reload: bindingKey('R') })}</p>
+  </section><section><h3>${t('Bank or risk it')}</h3>
+  <p>${t('Your second kill starts a bonus. You lose it if the combo expires or you die. No target in sight? Press {key} to bank it and return to ×1. Your kill points are safe.', { key: bindingKey('B') })}</p>
+  <h3>${t('Overdrive')}</h3>
+  <p>${t('Each kill at ×8 adds 25% charge. Banking keeps it. At 100%, press {key} for 7s of unlimited ammo, 35% more gun damage and +75 per kill.', { key: bindingKey('T') })}</p>
+  <h3>${t('Roulette')}</h3>
+  <p>${t('Press {key} and switch to the gun shown. Get 3 kills in 10s for {points} + 250 per wave, before multipliers. A miss costs nothing.', { key: bindingKey('Y'), points: formatNumber(3000) })}</p>
+  <h3>${t('Last Train')}</h3>
+  <p>${t('Every fifth wave gives 60s of unlimited ammo. Kill rewards climb from ×1 to ×4 in 15s steps.')}</p>
+  <h3>${t('Daily challenge')}</h3>
+  <p data-daily-rule>${t('Same run, same bonus, Normal difficulty. New table at midnight UTC.')}</p>
   </section>
 </div>`;

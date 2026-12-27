@@ -2,6 +2,7 @@ import textureBlockAnalysisShader from '../shaders/texture-block-analysis.wgsl?r
 import astcEncoderShader from '../shaders/astc-encoder.wgsl?raw';
 import bc7EncoderShader from '../shaders/bc7-encoder.wgsl?raw';
 import { decodeTextureBitmap, loadTextureBlob } from '../core/packed-texture-loader-weapon-geometry';
+import { t } from '../i18n';
 
 interface BlockMipLevel {
   dim: number;
@@ -275,13 +276,13 @@ export const SUN_SHADOW_DEPTH_FORMAT = 'depth16unorm';
 
 /** Requests the WebGPU adapter and device and configures the canvas for presentation. */
 export async function openWebGpuCanvasTarget(canvas: HTMLCanvasElement, reportError: (message: string) => void): Promise<any> {
-  if (!navigator.gpu) throw Error('WebGPU needs a current browser and a secure origin such as localhost.');
+  if (!navigator.gpu) throw Error(t('WebGPU needs a current browser and a secure origin such as localhost.'));
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter)
     throw Error(
       navigator.maxTouchPoints > 0
-        ? 'WebGPU is unavailable. On iPhone or iPad, use Safari 26 or later on a device with WebGPU support.'
-        : 'No WebGPU adapter available. Enable hardware acceleration or try a current Chrome or Safari.',
+        ? t('WebGPU is unavailable. On iPhone or iPad, use Safari 26 or later on a device with WebGPU support.')
+        : t('No WebGPU adapter available. Enable hardware acceleration or try a current Chrome or Safari.'),
     );
   const query = new URLSearchParams(location.search);
   const compressionFeatures = ['texture-compression-bc', 'texture-compression-astc'];
@@ -296,10 +297,10 @@ export async function openWebGpuCanvasTarget(canvas: HTMLCanvasElement, reportEr
     requiredFeatures: requiredFeatures as GPUFeatureName[],
   });
   const context = canvas.getContext('webgpu');
-  if (!context) throw Error('Unable to open the WebGPU canvas.');
+  if (!context) throw Error(t('Unable to open the WebGPU canvas.'));
   device.onuncapturederror = (event) => reportError(event.error.message);
   device.lost.then((info) => {
-    if (info.reason !== 'destroyed') reportError('Graphics device lost. ' + info.message);
+    if (info.reason !== 'destroyed') reportError(t('Graphics device lost.') + ' ' + info.message);
   });
   let canvasFormat: any;
   /** Reconfigures the canvas; returns true when extended (HDR) tone mapping was accepted. */
@@ -713,7 +714,7 @@ export class GpuToolkit {
       return;
     }
     if (source.width !== width * 2 || source.height !== height * 2)
-      throw Error('Mismatched texture dimensions for ' + texture.label);
+      throw Error(t('Mismatched texture dimensions for {texture}', { texture: texture.label }));
     const encoder = commands || this.device.createCommandEncoder();
     const reusable = source.width === 2048;
     const fullSource =

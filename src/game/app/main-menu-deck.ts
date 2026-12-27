@@ -5,8 +5,9 @@ import { createUpgradeDraftScreen } from './upgrade-draft-screen';
 import { createGamepadSettingsPanel } from './gamepad-settings-panel';
 import { createMenuPadNavigation } from './menu-pad-navigation';
 import { renderTouchHelpHtml, touchIconSvg } from './touch-controls-overlay';
-import { AUDIO_SETTING_ROWS, BODYCAM_SETTING_ROWS, DISPLAY_SETTING_ROWS, GAMEPAD_SETTING_ROWS, GAME_SETTING_ROWS, TOUCH_SETTING_ROWS, createDefaultPreferences } from './viewport-and-preferences';
+import { AUDIO_SETTING_ROWS, BODYCAM_SETTING_ROWS, DISPLAY_SETTING_ROWS, GAMEPAD_SETTING_ROWS, GAME_SETTING_ROWS, PREFERENCES_STORAGE_KEY, TOUCH_SETTING_ROWS, createDefaultPreferences, languageChangePending } from './viewport-and-preferences';
 import { SCORING_RULES_CAPTION, SCORING_RULES_HTML } from './arcade-score-board';
+import { t, tn, tx } from '../i18n';
 
 /** Inline line icon from SVG path data, 24 units high. */
 export const menuLineIcon = (pathData: string, width: number = 24): string =>
@@ -46,43 +47,43 @@ export const formatRunClock = (seconds: number): string =>
 /** Keyboard and mouse controls, as `[section title, [keys, action][]]`. */
 export const KEYBOARD_CONTROL_SECTIONS: any[][] = [
   [
-    "Movement",
+    t('Movement'),
     [
-      ["W A S D", "Move"],
-      ["Mouse / ↑↓←→", "Look"],
-      ["Shift", "Sprint"],
-      ["C / Ctrl", "Crouch"],
-      ["Space", "Jump or climb"],
-      ["E", "Resupply or extract"],
-      ["F", "Flashlight"],
-      ["M", "Retry mouse lock"],
+      ["W A S D", t('Move')],
+      [t('Mouse') + " / ↑↓←→", t('Look')],
+      ["Shift", t('Sprint')],
+      ["C / Ctrl", t('Crouch')],
+      [tx('keyboard key', 'Space'), t('Jump or climb')],
+      ["E", t('Resupply or extract')],
+      ["F", t('Flashlight')],
+      ["M", t('Retry mouse lock')],
     ],
   ],
   [
-    "Weapons",
+    t('Weapons'),
     [
-      ["LMB / J", "Fire"],
-      ["RMB / X", "Aim down sights"],
-      ["R", "Reload"],
-      ["V", "Melee"],
-      ["G", "Throw flare"],
-      ["1 / 2", "Carbine / shotgun"],
-      ["3 / 4", "Marksman / burst SMG"],
-      ["Q", "Previous weapon"],
-      ["Wheel", "Cycle weapons"],
+      [tx('left mouse button, abbreviated', 'LMB') + " / J", tx('weapon action', 'Fire')],
+      [tx('right mouse button, abbreviated', 'RMB') + " / X", t('Aim down sights')],
+      ["R", tx('weapon action', 'Reload')],
+      ["V", t('Melee')],
+      ["G", t('Throw flare')],
+      ["1 / 2", t('Carbine / shotgun')],
+      ["3 / 4", t('Marksman / burst SMG')],
+      ["Q", t('Previous weapon')],
+      [tx('mouse wheel', 'Wheel'), t('Cycle weapons')],
     ],
   ],
   [
-    "Arcade & system",
+    t('Arcade & system'),
     [
-      ["B", "Bank combo bonus"],
-      ["T", "Activate Overdrive"],
-      ["Y", "Weapon roulette"],
-      ["1 / 2 / 3", "Pick upgrade"],
-      ["P / Esc", "Pause"],
-      ["H", "Toggle HUD"],
-      ["N", "Full screen"],
-      ["F3", "Performance"],
+      ["B", t('Bank combo bonus')],
+      ["T", t('Activate Overdrive')],
+      ["Y", t('Weapon roulette')],
+      ["1 / 2 / 3", t('Pick upgrade')],
+      ["P / Esc", tx('control action', 'Pause')],
+      ["H", t('Toggle HUD')],
+      ["N", t('Full screen')],
+      ["F3", tx('performance overlay', 'Performance')],
     ],
   ],
 ];
@@ -109,50 +110,76 @@ export const GAMEPAD_ICON = menuLineIcon(
   'M8 6h8q4 0 5 5l1 5q0 4-3 3l-4-4H9l-4 4q-3 1-3-3l1-5q1-5 5-5ZM6 11h4M8 9v4M15 12v.1M18 10v.1',
 );
 
+/** The daily challenge hint for each bonus objective (ids of `DAILY_CHALLENGE_BONUSES`). */
+const dailyChallengeHint = (bonusId: string, points: number): string =>
+  (
+    ({
+      head: t('+{points} per headshot kill. Normal mode. Resets at 00:00 UTC.', { points }),
+      close: t('+{points} per kill within four metres. Normal mode. Resets at 00:00 UTC.', { points }),
+      flare: t('+{points} per flare kill or ambush. Normal mode. Resets at 00:00 UTC.', { points }),
+      rapid: t('+{points} per kill within 0.8s of another. Normal mode. Resets at 00:00 UTC.', { points }),
+      smg: t('+{points} per R3 burst SMG kill. Normal mode. Resets at 00:00 UTC.', { points }),
+      marksman: t('+{points} per V9 marksman kill. Normal mode. Resets at 00:00 UTC.', { points }),
+      shotgun: t('+{points} per F12 shotgun kill. Normal mode. Resets at 00:00 UTC.', { points }),
+    }) as Record<string, string>
+  )[bonusId] ?? t('Normal mode. Resets at 00:00 UTC.');
+
 /** Hint shown under the title for each main menu entry. */
 export const MENU_ENTRY_HINTS: Record<string, string> = {
-  go: "Chain kills and bank your bonus. Survive the Last Train every fifth wave.",
-  blackout: "Survive the wave 20 train by torchlight. Unlimited ammo. Unranked.",
-  train: "Stay mobile for 60 seconds on the east platform. Unlimited ammo. Unranked.",
+  go: t('Chain kills and bank your bonus. Survive the Last Train every fifth wave.'),
+  blackout: t('Survive the wave 20 train by torchlight. Unlimited ammo. Unranked.'),
+  train: t('Stay mobile for 60 seconds on the east platform. Unlimited ammo. Unranked.'),
   get daily() {
     const challenge = dailyChallengeBonusForDay(formatUtcDay());
-    return '+' + challenge.points + ' ' + challenge.text + '. Normal mode. Resets at 00:00 UTC.';
+    return dailyChallengeHint(challenge.id, challenge.points);
   },
-  modes: "Escape, play endless waves, explore or jump into a demo.",
-  scores: "Check the high scores and learn how to build a combo.",
-  endless: "Hold the station for as many waves as you can.",
-  explore: "Search the platforms, trains and tunnels without the infected.",
+  modes: t('Escape, play endless waves, explore or jump into a demo.'),
+  scores: t('Check the high scores and learn how to build a combo.'),
+  endless: t('Hold the station for as many waves as you can.'),
+  explore: t('Search the platforms, trains and tunnels without the infected.'),
 };
 
-/** The recorded demos: menu label ids and titles, the play button label and the hint. */
+/**
+ * The recorded demos: menu label ids and titles, the play button label and the hint.
+ * A hint that names the take-over control has one text for a key or button and one for touch.
+ */
 export const DEMO_MENU_ENTRIES: Record<string, any> = {
   train: {
     id: "demoTitle",
-    title: "Last Train demo",
-    action: "Watch demo",
-    hint: "Watch a 102-kill run on the Last Train. Jump in to practice.",
+    title: t('Last Train demo'),
+    action: t('Watch demo'),
+    hint: t('Watch a 102-kill run on the Last Train. Jump in to practice.'),
   },
   handling: {
-    action: "Watch hip fire",
-    hint: "Sprint to the doors and clear the first wave without the sight. Press Space to take over.",
+    action: t('Watch hip fire'),
+    keyHint: (key: string): string =>
+      t('Sprint to the doors and clear the first wave without the sight. Press {key} to take over.', { key }),
+    touchHint: t('Sprint to the doors and clear the first wave without the sight. Tap {button} to take over.', {
+      button: t('Jump in'),
+    }),
   },
   stride: {
-    action: "Watch movement",
-    hint: "Walk, sprint and jump in Explore. Press Space to take over at any time.",
+    action: t('Watch movement'),
+    keyHint: (key: string): string =>
+      t('Walk, sprint and jump in Explore. Press {key} to take over at any time.', { key }),
+    touchHint: t('Walk, sprint and jump in Explore. Tap {button} to take over at any time.', { button: t('Jump in') }),
   },
   arrival: {
     id: "arrivalTitle",
-    title: "First Service",
-    action: "Watch arrival",
-    hint: "Watch the first train unload. Take over at any moment to practice.",
+    title: t('First Service'),
+    action: t('Watch arrival'),
+    hint: t('Watch the first train unload. Take over at any moment to practice.'),
   },
   blackout: {
     id: "nightTitle",
-    title: "Blackout demo",
-    action: "Watch Blackout",
-    hint: "Ride out wave 20 with 102 kills. Jump in to take over.",
+    title: t('Blackout demo'),
+    action: t('Watch Blackout'),
+    hint: t('Ride out wave 20 with 102 kills. Jump in to take over.'),
   },
 };
+
+/** Escapes a text for use inside a double-quoted HTML attribute. */
+const escapeAttribute = (text: string): string => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 export const menuElementById = (id: string | null): any => document.getElementById(id as string);
 
@@ -161,16 +188,19 @@ export const setMenuText = (id: string, text: any): void => {
   if (element.textContent !== String(text)) element.textContent = text;
 };
 
+/** sessionStorage flag: the page is reloading to apply a language chosen in the settings, which reopen afterwards. */
+const LANGUAGE_RELOAD_KEY = 'ligne-morte.language-reload';
+
 /** Label of the main button for a menu state. */
 export const mainButtonLabel = (state: string): string =>
   (
     ({
-      title: 'Play arcade',
-      pause: 'Resume',
-      dead: 'Try again',
-      won: 'Play again',
-      failed: 'Reload',
-      loading: 'Loading',
+      title: t('Play arcade'),
+      pause: t('Resume'),
+      dead: t('Try again'),
+      won: t('Play again'),
+      failed: tx('reload the page', 'Reload'),
+      loading: t('Loading'),
     }) as Record<string, string>
   )[state];
 
@@ -190,30 +220,33 @@ export function createMainMenuDeck(preferences: any, host: any) {
   let loadingDemo: string | null | undefined = null;
   let blackoutRequested = !directMode && !pendingDemo && query.has('blackout');
   function titleHint(): string {
-    return pendingDemo
-      ? DEMO_MENU_ENTRIES[pendingDemo].hint.replace(
-          'Press Space',
-          device === 'touch' ? 'Tap Jump in' : 'Press ' + (PAD_BUTTON_LABELS[device]?.a || 'Space'),
-        )
-      : blackoutRequested
-        ? MENU_ENTRY_HINTS.blackout
-        : device !== 'touch'
-          ? MENU_ENTRY_HINTS.go
-          : 'Move with your left thumb. Aim with your right. ' +
-            (
-              {
-                target: 'Line up a zombie to fire.',
-                ads: 'Auto-fire is on when using sights.',
-                off: 'Hold the bullet button to fire.',
-              } as Record<string, string>
-            )[preferences.touchFire];
+    if (pendingDemo) {
+      const demo = DEMO_MENU_ENTRIES[pendingDemo];
+      return (
+        demo.hint ??
+        (device === 'touch'
+          ? demo.touchHint
+          : demo.keyHint(PAD_BUTTON_LABELS[device]?.a || tx('keyboard key', 'Space')))
+      );
+    }
+    return blackoutRequested
+      ? MENU_ENTRY_HINTS.blackout
+      : device !== 'touch'
+        ? MENU_ENTRY_HINTS.go
+        : (
+            {
+              target: t('Move with your left thumb. Aim with your right. Line up a zombie to fire.'),
+              ads: t('Move with your left thumb. Aim with your right. Auto-fire is on when using sights.'),
+              off: t('Move with your left thumb. Aim with your right. Hold the bullet button to fire.'),
+            } as Record<string, string>
+          )[preferences.touchFire];
   }
   const demoActionLabel = () => DEMO_MENU_ENTRIES[pendingDemo as string].action;
   const deck: any = document.createElement('main');
   deck.id = 'deck';
   deck.innerHTML = `
-    <div id="utility"><button id="mute" title="Mute" aria-label="Mute">${SPEAKER_ON_ICON}</button>
-      <button id="fullscreen" title="Fullscreen (N)" aria-label="Fullscreen">${FULLSCREEN_ICON}</button></div>
+    <div id="utility"><button id="mute" title="${escapeAttribute(t('Mute'))}" aria-label="${escapeAttribute(t('Mute'))}">${SPEAKER_ON_ICON}</button>
+      <button id="fullscreen" title="${escapeAttribute(t('Fullscreen'))} (N)" aria-label="${escapeAttribute(t('Fullscreen'))}">${FULLSCREEN_ICON}</button></div>
     <section id="home">
       <div id="eyebrow"><span class="line">9</span> Saint-Martin <span class="city">Paris</span></div>
       <div id="wordmark"><h1 id="brand"><span>Ligne</span><span>Morte</span></h1>
@@ -223,39 +256,39 @@ export function createMainMenuDeck(preferences: any, host: any) {
       <div id="runScore" hidden></div>
       <div id="debrief"></div>
       <p id="info">${MENU_ENTRY_HINTS.go}</p>
-      <nav id="choices" aria-label="Main menu">
-        <button id="go" disabled><span id="action">Loading</span><span id="advance">${ADVANCE_ARROW_ICON}</span><span id="progress">0%</span></button>
-        <button id="watchRun" hidden>${WATCH_REPLAY_ICON}Watch run</button>
+      <nav id="choices" aria-label="${escapeAttribute(t('Main menu'))}">
+        <button id="go" disabled><span id="action">${t('Loading')}</span><span id="advance">${ADVANCE_ARROW_ICON}</span><span id="progress">0%</span></button>
+        <button id="watchRun" hidden>${WATCH_REPLAY_ICON}${t('Watch run')}</button>
         <div id="specials">
-          <button id="train" title="Last Train · Wave 5 practice" disabled>${LAST_TRAIN_ICON}Last Train</button>
-          <button id="daily" title="Daily challenge · Normal difficulty" disabled>${DAILY_CALENDAR_ICON}Daily</button>
+          <button id="train" title="${escapeAttribute(t('Last Train · Wave 5 practice'))}" disabled>${LAST_TRAIN_ICON}${t('Last Train')}</button>
+          <button id="daily" title="${escapeAttribute(t('Daily challenge · Normal difficulty'))}" disabled>${DAILY_CALENDAR_ICON}${tx('daily challenge', 'Daily')}</button>
         </div>
-        <button id="scores"><span>High scores</span><span id="best">${TROPHY_ICON_SVG}<b></b></span></button>
-        <button id="modes" disabled>Other modes</button>
-        <button id="scoring" hidden>Scoring guide</button>
-        <button id="retry" hidden>Restart</button>
-        <button id="homeButton" hidden>Main menu</button>
+        <button id="scores"><span>${t('High scores')}</span><span id="best">${TROPHY_ICON_SVG}<b></b></span></button>
+        <button id="modes" disabled>${t('Other modes')}</button>
+        <button id="scoring" hidden>${t('Scoring guide')}</button>
+        <button id="retry" hidden>${t('Restart')}</button>
+        <button id="homeButton" hidden>${t('Main menu')}</button>
       </nav>
-      <button id="difficulty"><span>Difficulty</span><span id="level"></span><span aria-hidden="true">›</span></button>
+      <button id="difficulty"><span>${t('Difficulty')}</span><span id="level"></span><span aria-hidden="true">›</span></button>
     </section>
-    <footer><button id="controls">${KEYBOARD_ICON} Controls</button><button id="settings">${SETTINGS_ICON} Settings</button></footer>
-    <button id="padConnect" title="Gamepad settings and setup">${GAMEPAD_ICON}<span>Gamepad</span><small>Press a controller button</small></button>
+    <footer><button id="controls">${KEYBOARD_ICON} ${t('Controls')}</button><button id="settings">${SETTINGS_ICON} ${t('Settings')}</button></footer>
+    <button id="padConnect" title="${escapeAttribute(t('Gamepad settings and setup'))}">${GAMEPAD_ICON}<span>${t('Gamepad')}</span><small>${t('Press a controller button')}</small></button>
     <section id="drawer" hidden>
-      <div class="topbar"><button id="back">${BACK_ARROW_ICON} Back</button><button id="scheme" hidden>Gamepad</button></div>
+      <div class="topbar"><button id="back">${BACK_ARROW_ICON} ${tx('menu button', 'Back')}</button><button id="scheme" hidden>${t('Gamepad')}</button></div>
       <h2 id="heading"></h2>
-      <nav id="tabs"><button data-tab="play">Game</button><button data-tab="image">Display</button><button data-tab="camera">Bodycam</button><button data-tab="pad">Gamepad</button><button data-tab="audio">Audio</button></nav>
+      <nav id="tabs"><button data-tab="play">${tx('settings tab', 'Game')}</button><button data-tab="image">${tx('settings tab', 'Display')}</button><button data-tab="camera">${t('Bodycam')}</button><button data-tab="pad">${t('Gamepad')}</button><button data-tab="audio">${t('Audio')}</button></nav>
       <div id="journeys" hidden>
-        <button id="story"><span>Escape</span><small>Fight through three waves and escape north.</small></button>
-        <button id="endless"><span>Endless</span><small>Face wave after wave without chasing a score.</small></button>
-        <button id="explore"><span>Explore station</span><small>Explore the tunnels without the infected.</small></button>
-        <button id="blackout"><span>Blackout</span><small>Face the wave 20 train by torchlight. Unranked.</small></button>
-        <button id="arrival"><span id="arrivalTitle">First Service</span><small>Watch the train arrive or take over.</small></button>
-        <button id="demo"><span id="demoTitle">Last Train demo</span><small>Watch a 102-kill run or jump in to practice.</small></button>
-        <button id="nightDemo"><span id="nightTitle">Blackout demo</span><small>Watch 102 kills in the dark or take over.</small></button>
+        <button id="story"><span>${tx('game mode', 'Escape')}</span><small>${t('Fight through three waves and escape north.')}</small></button>
+        <button id="endless"><span>${tx('game mode', 'Endless')}</span><small>${t('Face wave after wave without chasing a score.')}</small></button>
+        <button id="explore"><span>${t('Explore station')}</span><small>${t('Explore the tunnels without the infected.')}</small></button>
+        <button id="blackout"><span>${tx('game mode', 'Blackout')}</span><small>${t('Face the wave 20 train by torchlight. Unranked.')}</small></button>
+        <button id="arrival"><span id="arrivalTitle">${DEMO_MENU_ENTRIES.arrival.title}</span><small>${t('Watch the train arrive or take over.')}</small></button>
+        <button id="demo"><span id="demoTitle">${DEMO_MENU_ENTRIES.train.title}</span><small>${t('Watch a 102-kill run or jump in to practice.')}</small></button>
+        <button id="nightDemo"><span id="nightTitle">${DEMO_MENU_ENTRIES.blackout.title}</span><small>${t('Watch 102 kills in the dark or take over.')}</small></button>
       </div>
       <div id="list"></div>
       <p id="caption"></p>
-      <button id="defaults">Restore defaults</button>
+      <button id="defaults">${t('Restore defaults')}</button>
     </section>`;
   document.body.appendChild(deck);
   const draft = createUpgradeDraftScreen(deck, host);
@@ -263,16 +296,28 @@ export function createMainMenuDeck(preferences: any, host: any) {
   replayBar.id = 'replayBar';
   replayBar.hidden = true;
   replayBar.innerHTML =
-    '<span>Replay</span><time></time><button id="joinDemo" hidden><kbd>Space</kbd> Jump in</button><button id="replayBack"><kbd>Esc</kbd> Back</button><i></i>';
+    '<span>' +
+    tx('recorded run playback', 'Replay') +
+    '</span><time></time><button id="joinDemo" hidden><kbd>' +
+    tx('keyboard key', 'Space') +
+    '</kbd> ' +
+    t('Jump in') +
+    '</button><button id="replayBack"><kbd>Esc</kbd> ' +
+    tx('menu button', 'Back') +
+    '</button><i></i>';
   document.body.append(replayBar);
   const replayTime = replayBar.querySelector('time');
   const replayProgress = replayBar.lastElementChild;
   const joinButton = menuElementById('joinDemo');
+  // The settings caption can carry a second line (the language note).
+  menuElementById('caption').style.whiteSpace = 'pre-line';
+  /** Language choice this page was loaded with. */
+  const languageAtLoad = preferences.language;
   let savedScrollTop = 0;
   /** Reflects the loading state of a demo in the menu labels. */
   function demoStatus(status: string, demoId?: string): void {
     loadingDemo = status === 'loading' ? demoId : null;
-    const label = status === 'loading' ? 'Loading demo…' : status === 'failed' ? 'Retry demo' : '';
+    const label = status === 'loading' ? t('Loading demo…') : status === 'failed' ? t('Retry demo') : '';
     for (const [id, demo] of Object.entries(DEMO_MENU_ENTRIES)) {
       if (demo.id) setMenuText(demo.id, (id === demoId && label) || demo.title);
     }
@@ -296,7 +341,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
       }
     }
     replayBar.classList.toggle('demo', isDemo);
-    replayBar.firstElementChild.textContent = isDemo ? 'Demo' : 'Replay';
+    replayBar.firstElementChild.textContent = isDemo ? t('Demo') : tx('recorded run playback', 'Replay');
     joinButton.hidden = !isDemo;
     if (watching) savedScrollTop = deck.scrollTop;
     deck.classList.toggle('reviewed', !watching);
@@ -331,7 +376,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     setMenuText(
       'info',
       padMonitor.disconnected && device !== 'touch'
-        ? 'Controller disconnected. Reconnect or use the keyboard to resume.'
+        ? t('Controller disconnected. Reconnect or use the keyboard to resume.')
         : pauseInfo,
     );
   }
@@ -358,24 +403,24 @@ export function createMainMenuDeck(preferences: any, host: any) {
     showingPadControls = forPad;
     if (device === 'touch' && !forPad) {
       menuElementById('list').innerHTML = renderTouchHelpHtml(preferences);
-      setMenuText('scheme', 'Gamepad');
-      setMenuText('heading', 'Touch controls');
+      setMenuText('scheme', t('Gamepad'));
+      setMenuText('heading', t('Touch controls'));
       setMenuText(
         'caption',
-        'Use the whole left side to move and the right side to look. Settings → Touch lets you adjust auto-fire, sensitivity and button opacity.',
+        t('Use the whole left side to move and the right side to look. Settings → Touch lets you adjust auto-fire, sensitivity and button opacity.'),
       );
       return;
     }
     menuElementById('list').innerHTML = forPad
       ? renderControlSections(buildPadControlsReference(PAD_BUTTON_LABELS[device] ? device : padMonitor.layout, preferences))
       : KEYBOARD_CONTROLS_HTML;
-    setMenuText('scheme', forPad ? (device === 'touch' ? 'Touch' : 'Keyboard') : 'Gamepad');
-    setMenuText('heading', forPad ? 'Gamepad' : 'Controls');
+    setMenuText('scheme', forPad ? (device === 'touch' ? t('Touch') : t('Keyboard')) : t('Gamepad'));
+    setMenuText('heading', forPad ? t('Gamepad') : t('Controls'));
     setMenuText(
       'caption',
       forPad
-        ? 'Adjust the sticks and optional vibration in Settings. Select your initials to edit them with the D-pad.'
-        : 'On AZERTY, ZQSD moves and A swaps weapons. Without mouse lock, use arrows or middle-drag to look. Right-drag aims. Left-drag fires. Amber marks ammo and green marks first aid.',
+        ? t('Adjust the sticks and optional vibration in Settings. Select your initials to edit them with the D-pad.')
+        : t('On AZERTY, ZQSD moves and A swaps weapons. Without mouse lock, use arrows or middle-drag to look. Right-drag aims. Left-drag fires. Amber marks ammo and green marks first aid.'),
     );
   }
   menuElementById('scheme').onclick = () => showControls(!showingPadControls);
@@ -390,16 +435,16 @@ export function createMainMenuDeck(preferences: any, host: any) {
     if (device === 'touch' && !deck.querySelector('[data-tab=touch]')) {
       const touchTab = document.createElement('button');
       touchTab.dataset.tab = 'touch';
-      touchTab.textContent = 'Touch';
+      touchTab.textContent = t('Touch');
       touchTab.onclick = () => showTab('touch');
       menuElementById('tabs').prepend(touchTab);
       if (!panel && tab === 'play') tab = 'touch';
     }
     menuElementById('advance').innerHTML = glyphs ? '<kbd>' + glyphs.a + '</kbd>' + ADVANCE_ARROW_ICON : ADVANCE_ARROW_ICON;
     menuElementById('controls').innerHTML =
-      (device === 'touch' ? touchIconSvg('touch') : glyphs ? GAMEPAD_ICON : KEYBOARD_ICON) + ' Controls';
+      (device === 'touch' ? touchIconSvg('touch') : glyphs ? GAMEPAD_ICON : KEYBOARD_ICON) + ' ' + t('Controls');
     menuElementById('replayBack').querySelector('kbd').textContent = glyphs?.b || 'Esc';
-    joinButton.querySelector('kbd').textContent = glyphs?.a || 'Space';
+    joinButton.querySelector('kbd').textContent = glyphs?.a || tx('keyboard key', 'Space');
     draft.device(glyphs);
     if (
       state === 'title' &&
@@ -422,12 +467,47 @@ export function createMainMenuDeck(preferences: any, host: any) {
     touch: TOUCH_SETTING_ROWS,
   };
   const panelTitles: Record<string, string> = {
-    modes: 'Other modes',
-    scores: 'High scores',
-    scoring: 'Scoring guide',
-    controls: 'Controls',
-    settings: 'Settings',
+    modes: t('Other modes'),
+    scores: t('High scores'),
+    scoring: t('Scoring guide'),
+    controls: t('Controls'),
+    settings: t('Settings'),
   };
+  /** True while a run could be lost: the language only changes from the title screen, because it reloads the page. */
+  const languageLocked = (): boolean => state !== 'title' && state !== 'loading' && state !== 'failed';
+  let languageReloadTimer: any = 0;
+  let languageSaveFailed = false;
+  let reopenLanguageSetting = false;
+  try {
+    reopenLanguageSetting = !!sessionStorage.getItem(LANGUAGE_RELOAD_KEY);
+    sessionStorage.removeItem(LANGUAGE_RELOAD_KEY);
+  } catch {}
+  /** Reloads the page in the chosen language, once that choice is saved and no run is in progress. */
+  function applyLanguageChange(): void {
+    clearTimeout(languageReloadTimer);
+    languageReloadTimer = 0;
+    if (languageLocked() || !languageChangePending(preferences)) return;
+    let saved = false;
+    try {
+      saved = JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) as string)?.language === preferences.language;
+    } catch {}
+    if (!saved) {
+      preferences.language = languageAtLoad;
+      languageSaveFailed = true;
+      if (panel === 'settings' && tab === 'play') showTab(tab);
+      return;
+    }
+    try {
+      if (panel === 'settings') sessionStorage.setItem(LANGUAGE_RELOAD_KEY, '1');
+    } catch {}
+    location.reload();
+  }
+  /** Waits for the player to settle on a language (stepping through the list passes others) before reloading. */
+  function scheduleLanguageChange(): void {
+    clearTimeout(languageReloadTimer);
+    languageSaveFailed = false;
+    languageReloadTimer = setTimeout(applyLanguageChange, 650);
+  }
   function closePanel(): void {
     cancelLoadingDemo();
     if (panel === 'scores') update();
@@ -441,6 +521,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     deck.scrollTop = 0;
     if (state === 'title') setMenuText('info', titleHint());
     focusTarget?.focus({ preventScroll: true });
+    if (languageReloadTimer) applyLanguageChange();
   }
   function openPanel(name: string): void {
     menuNavigation.finishEdit();
@@ -479,12 +560,12 @@ export function createMainMenuDeck(preferences: any, host: any) {
   function update(changedKey?: string): void {
     if (changedKey) host.change(changedKey);
     menuElementById('best').lastElementChild.textContent = formatScoreNumber(books.best());
-    setMenuText('level', preferences.difficulty === 'normal' ? 'Normal' : 'Hard');
+    setMenuText('level', preferences.difficulty === 'normal' ? tx('difficulty', 'Normal') : tx('difficulty', 'Hard'));
     menuElementById('mute').innerHTML = preferences.volume ? SPEAKER_ON_ICON : SPEAKER_MUTED_ICON;
-    const muteLabel = preferences.volume ? 'Mute' : 'Unmute';
+    const muteLabel = preferences.volume ? t('Mute') : t('Unmute');
     menuElementById('mute').title = muteLabel;
     menuElementById('mute').setAttribute('aria-label', muteLabel);
-    const fullscreenLabel = !!document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+    const fullscreenLabel = !!document.fullscreenElement ? t('Exit fullscreen') : t('Fullscreen');
     menuElementById('fullscreen').title = fullscreenLabel + ' (N)';
     menuElementById('fullscreen').setAttribute('aria-label', fullscreenLabel);
     menuElementById('fullscreen').hidden = !document.fullscreenEnabled;
@@ -497,29 +578,37 @@ export function createMainMenuDeck(preferences: any, host: any) {
         lightingSelect.selectedIndex = performanceMode
           ? 3
           : Math.max(0, ['auto', 'cinematic', 'balanced', 'low'].indexOf(preferences.lighting));
-        lightingSelect.title = performanceMode ? 'Performance mode uses a fixed light budget' : '';
+        lightingSelect.title = performanceMode ? t('Performance mode uses a fixed light budget') : '';
         raysSelect.disabled = performanceMode;
         raysSelect.selectedIndex = performanceMode ? 0 : +(preferences.rays === 1);
-        raysSelect.title = performanceMode ? 'Performance mode disables ray tracing' : '';
+        raysSelect.title = performanceMode ? t('Performance mode disables ray tracing') : '';
       }
       const glyphs = PAD_BUTTON_LABELS[device];
       const caption =
         tab === 'touch'
-          ? 'On target fires at zombies under the crosshair. Sights only waits for you to raise the sights. You can always hold the bullet button to fire.'
+          ? t('On target fires at zombies under the crosshair. Sights only waits for you to raise the sights. You can always hold the bullet button to fire.')
           : tab === 'audio'
-            ? 'Headphones help place nearby voices. Environment includes the train.'
+            ? t('Headphones help place nearby voices. Environment includes the train.')
             : tab === 'image'
               ? host.quality()
               : tab === 'pad'
-                ? 'Aim sensitivity applies while looking down sights. Slowdown helps with small corrections near visible enemies.'
+                ? t('Aim sensitivity applies while looking down sights. Slowdown helps with small corrections near visible enemies.')
                 : glyphs
-                  ? glyphs.lb + ' / ' + glyphs.rb + ' switch tabs. Use the D-pad to move and adjust values.'
+                  ? t('{previous} / {next} switch tabs. Use the D-pad to move and adjust values.', { previous: glyphs.lb, next: glyphs.rb })
                   : tab === 'camera'
-                    ? 'A zero setting removes the corresponding lens effect.'
+                    ? t('A zero setting removes the corresponding lens effect.')
                     : device === 'touch'
-                      ? 'Open Touch to adjust auto-fire and look sensitivity.'
-                      : 'Hold X to aim with a trackpad. Use the arrow keys to look around.';
-      setMenuText('caption', caption);
+                      ? t('Open Touch to adjust auto-fire and look sensitivity.')
+                      : t('Hold X to aim with a trackpad. Use the arrow keys to look around.');
+      const languageNote =
+        tab !== 'play'
+          ? ''
+          : languageSaveFailed
+            ? t('The language could not be saved in this browser.')
+            : languageLocked()
+              ? t('Return to the main menu to change the language.')
+              : '';
+      setMenuText('caption', languageNote ? caption + '\n' + languageNote : caption);
       if (tab === 'pad') padMonitor.refresh();
     }
   }
@@ -531,7 +620,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     for (const tabButton of menuElementById('tabs').children)
       tabButton.setAttribute('aria-pressed', String(tabButton.dataset.tab === tab));
     menuElementById('list').replaceChildren();
-    for (const [key, label, minOrChoices = [true, false], maxOrLabels = ['On', 'Off'], stepSize, unit] of rows) {
+    for (const [key, label, minOrChoices = [true, false], maxOrLabels = [t('On'), t('Off')], stepSize, unit] of rows) {
       const row: any = document.createElement('label');
       row.innerHTML = '<span>' + label + '</span>';
       if (Array.isArray(minOrChoices)) {
@@ -542,9 +631,11 @@ export function createMainMenuDeck(preferences: any, host: any) {
           .map((optionLabel: string, optionIndex: number) => '<option value="' + optionIndex + '">' + optionLabel + '</option>')
           .join('');
         select.selectedIndex = minOrChoices.indexOf(preferences[key]);
+        if (key === 'language') select.disabled = languageLocked();
         select.onchange = () => {
           preferences[key] = minOrChoices[select.selectedIndex];
           update(key);
+          if (key === 'language') scheduleLanguageChange();
         };
         row.appendChild(select);
       } else {
@@ -588,9 +679,12 @@ export function createMainMenuDeck(preferences: any, host: any) {
   menuElementById('settings').onclick = () => openPanel('settings');
   menuElementById('defaults').onclick = () => {
     const defaults = createDefaultPreferences();
-    for (const [key] of settingTabs[tab]) preferences[key] = defaults[key];
+    for (const [key] of settingTabs[tab]) {
+      if (key !== 'language' || !languageLocked()) preferences[key] = defaults[key];
+    }
     update('all');
     showTab(tab);
+    if (tab === 'play') applyLanguageChange();
   };
   menuElementById('difficulty').onclick = () => {
     preferences.difficulty = preferences.difficulty === 'hard' ? 'normal' : 'hard';
@@ -752,31 +846,31 @@ export function createMainMenuDeck(preferences: any, host: any) {
     setMenuText(
       'action',
       state === 'title' && blackoutRequested
-        ? 'Play blackout'
+        ? t('Play blackout')
         : state === 'title' && pendingDemo
           ? demoActionLabel()
           : runOver
-            ? 'Play again'
+            ? t('Play again')
             : mainButtonLabel(state),
     );
     setMenuText(
       'status',
       (
         {
-          pause: 'Paused',
-          dead: runOver ? 'Game over' : 'Signal lost',
-          won: practiceRun ? 'Survived' : 'Extracted',
-          failed: device === 'touch' ? 'Cannot start' : 'Offline',
+          pause: t('Paused'),
+          dead: runOver ? t('Game over') : t('Signal lost'),
+          won: practiceRun ? t('Survived') : t('Extracted'),
+          failed: device === 'touch' ? t('Cannot start') : t('Offline'),
         } as Record<string, string>
       )[state] || '',
     );
     menuElementById('debrief').hidden = onTitle || failed;
     if (!onTitle && !failed) {
       const stats = [
-        ['Time', formatRunClock(game.time)],
-        ['Kills', hud.kills],
-        ['Headshots', hud.headshots],
-        ['Accuracy', (hud.shots ? Math.round((100 * hud.hits) / hud.shots) : 0) + '%'],
+        [tx('run statistic', 'Time'), formatRunClock(game.time)],
+        [tx('run statistic', 'Kills'), hud.kills],
+        [tx('run statistic', 'Headshots'), hud.headshots],
+        [tx('run statistic', 'Accuracy'), (hud.shots ? Math.round((100 * hud.hits) / hud.shots) : 0) + '%'],
       ];
       menuElementById('debrief').innerHTML = stats
         .map(([label, value]) => '<div><b>' + value + '</b><small>' + label + '</small></div>')
@@ -790,28 +884,30 @@ export function createMainMenuDeck(preferences: any, host: any) {
         : failed
           ? failureMessage
           : state === 'won'
-            ? 'You made it through the north tunnel.'
+            ? t('You made it through the north tunnel.')
             : hud.phase === 'break'
-              ? 'Next wave starts in ' + Math.ceil(hud.countdown) + ' seconds.'
+              ? tn('Next wave starts in {count} second.', 'Next wave starts in {count} seconds.', Math.ceil(hud.countdown))
               : game.line?.last
-                ? 'Last Train   /   ' + Math.ceil(game.line.remaining) + ' seconds'
+                ? tn('Last Train   /   {count} second', 'Last Train   /   {count} seconds', Math.ceil(game.line.remaining))
                 : hud.mode === 'explore'
-                  ? 'Exploring the station'
+                  ? t('Exploring the station')
                   : hud.phase === 'extract'
-                    ? 'Reach the north tunnel.'
-                    : 'Wave ' +
-                      padMenuNumber(hud.wave) +
-                      (hud.waves ? ' of ' + padMenuNumber(hud.waves) : '') +
-                      '   /   ' +
-                      hud.remaining +
-                      ' remaining',
+                    ? t('Reach the north tunnel.')
+                    : hud.waves
+                      ? tn('Wave {wave} of {waves}   /   {count} remaining', 'Wave {wave} of {waves}   /   {count} remaining', hud.remaining, { wave: padMenuNumber(hud.wave), waves: padMenuNumber(hud.waves) })
+                      : tn('Wave {wave}   /   {count} remaining', 'Wave {wave}   /   {count} remaining', hud.remaining, { wave: padMenuNumber(hud.wave) }),
     );
     if (state === 'pause') {
       pauseInfo = menuElementById('info').textContent;
       showPauseInfo();
     }
     update();
-    if (state === 'title' && openPadSettingsOnTitle) {
+    if (onTitle && reopenLanguageSetting) {
+      reopenLanguageSetting = false;
+      tab = 'play';
+      openPanel('settings');
+      menuElementById('s-language')?.focus({ preventScroll: true });
+    } else if (state === 'title' && openPadSettingsOnTitle) {
       openPadSettingsOnTitle = false;
       menuElementById('padConnect').click();
     } else if (state === 'title' && (directMode || pendingDemo || blackoutRequested))
@@ -824,7 +920,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     menuElementById('go').style.setProperty('--load', percent);
   }
   function fullError(): void {
-    if (!panel) setMenuText('info', 'Your browser blocked fullscreen mode.');
+    if (!panel) setMenuText('info', t('Your browser blocked fullscreen mode.'));
   }
   function padStatus(status: any): void {
     const wasDisconnected = padMonitor.disconnected;

@@ -8,6 +8,7 @@ import { poseZombieRig, stepFeetOverDoorwayCorpses } from './zombie-rig-body-pos
 import { InfectedWoundPatches } from './infected-wound-patches';
 import { EnemyRagdoll } from './ragdoll-verlet-solver';
 import { SKELETON_JOINT_NAMES } from './skeleton-rest-train-wake-kick';
+import { t } from '../i18n';
 
 export const flinchBoneScratch = new Vector3();
 export const flinchVelocityScratch = new Vector3();
@@ -193,7 +194,7 @@ export function createInfectedActorLibrary(models: any[]) {
   return {
     create(type: string, seed: number = 0) {
       const model = models.find((candidate) => candidate.type === type);
-      if (!model) throw Error('Unknown infected type ' + type);
+      if (!model) throw Error(t('Unknown infected type {type}', { type }));
       const outfit = reserveInfectedLook(model, seed);
       let disposed = false;
       let retired = false;

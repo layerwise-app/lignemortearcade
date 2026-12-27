@@ -1,3 +1,5 @@
+import { LANGUAGE_CHOICES, LANGUAGE_NAMES, detectBrowserLocale, locale, t, tx } from '../i18n';
+
 /** Usable viewport size in CSS pixels, kept current by the viewport tracker. */
 interface ViewportSize {
   width: number;
@@ -119,6 +121,7 @@ export const DEFAULT_PREFERENCES: Record<string, any> = {
   touchInvert: false,
   touchSprint: true,
   touchOpacity: 0.8,
+  language: 'auto',
 };
 
 /** Fresh preferences: the defaults, with camera motion off when the system asks for reduced motion. */
@@ -146,6 +149,7 @@ export function loadStoredPreferences(): Record<string, any> {
       )
         preferences[key] = DEFAULT_PREFERENCES[key];
     }
+    if (!LANGUAGE_CHOICES.includes(preferences.language)) preferences.language = DEFAULT_PREFERENCES.language;
   } catch {}
   return preferences;
 }
@@ -204,87 +208,106 @@ export function applyHdrDisplayPreference(preferences: Record<string, any>, rend
   preferences.hdr = renderTarget.display(wantsHdr);
 }
 
+/** Option label of a language choice: each language is named in itself and only "Auto" is translated. */
+const languageChoiceLabel = (choice: (typeof LANGUAGE_CHOICES)[number]): string =>
+  choice === 'auto' ? t('Auto') : LANGUAGE_NAMES[choice];
+
+/** True when the saved language choice asks for another language than the one this page was loaded in. */
+export const languageChangePending = (preferences: Record<string, any>): boolean =>
+  (preferences.language === 'auto' ? detectBrowserLocale() : preferences.language) !== locale;
+
 /** Settings tab "Game". */
 export const GAME_SETTING_ROWS: SettingRow[] = [
-  ["volume", "Volume", 0, 1, 0.01],
-  ["sensitivity", "Look sensitivity", 0.15, 3, 0.05],
-  ["invert", "Invert vertical look"],
-  ["fov", "Vertical field of view", 60, 90, 1, "°"],
-  ["motion", "Camera motion", 0, 1, 0.05],
-  ["autoReload", "Auto reload"],
-  ["hud", "HUD", ["full", "minimal", "off"], ["Standard", "Minimal", "Hidden"]],
-  ["markers", "Hit markers"],
+  ["volume", t('Volume'), 0, 1, 0.01],
+  ["sensitivity", t('Look sensitivity'), 0.15, 3, 0.05],
+  ["invert", t('Invert vertical look')],
+  ["fov", t('Vertical field of view'), 60, 90, 1, "°"],
+  ["motion", t('Camera motion'), 0, 1, 0.05],
+  ["autoReload", t('Auto reload')],
+  ["hud", t('HUD'), ["full", "minimal", "off"], [t('Standard'), t('Minimal'), t('Hidden')]],
+  ["markers", t('Hit markers')],
+  ["language", t('Language'), [...LANGUAGE_CHOICES], LANGUAGE_CHOICES.map(languageChoiceLabel)],
 ];
 
 /** Settings tab "Audio". */
 export const AUDIO_SETTING_ROWS: SettingRow[] = [
-  ["volume", "Master volume", 0, 1, 0.01],
-  ["weapons", "Weapons", 0, 1, 0.01],
-  ["environment", "Environment", 0, 1, 0.01],
-  ["enemies", "Enemies", 0, 1, 0.01],
-  ["player", "Player", 0, 1, 0.01],
-  ["arcade", "Arcade feedback", 0, 1, 0.01],
-  ["headphones", "Listening mode", [false, true], ["Stereo", "Headphones"]],
+  ["volume", t('Master volume'), 0, 1, 0.01],
+  ["weapons", t('Weapons'), 0, 1, 0.01],
+  ["environment", t('Environment'), 0, 1, 0.01],
+  ["enemies", t('Enemies'), 0, 1, 0.01],
+  ["player", t('Player'), 0, 1, 0.01],
+  ["arcade", t('Arcade feedback'), 0, 1, 0.01],
+  ["headphones", t('Listening mode'), [false, true], [t('Stereo'), t('Headphones')]],
 ];
 
 /** Settings tab "Gamepad". */
 export const GAMEPAD_SETTING_ROWS: SettingRow[] = [
-  ["stick", "Stick sensitivity", 0.35, 2.2, 0.05, "×"],
-  ["padInvert", "Invert stick Y"],
-  ["deadzone", "Stick dead zone", 0.04, 0.35, 0.01],
-  ["rumble", "Vibration", [true, false], ["On", "Off"]],
-  ["padADS", "Aim sensitivity", 0.2, 1, 0.05],
-  ["padSlow", "Aim slowdown", [0, 0.18, 0.32, 0.46], ["Off", "Light", "Standard", "Strong"]],
-  ["padSprint", "Sprint", ["toggle", "hold", "auto"], ["Toggle", "Hold", "Auto"]],
+  ["stick", t('Stick sensitivity'), 0.35, 2.2, 0.05, "×"],
+  ["padInvert", t('Invert stick Y')],
+  ["deadzone", t('Stick dead zone'), 0.04, 0.35, 0.01],
+  ["rumble", t('Vibration'), [true, false], [t('On'), t('Off')]],
+  ["padADS", t('Aim sensitivity'), 0.2, 1, 0.05],
+  [
+    "padSlow",
+    t('Aim slowdown'),
+    [0, 0.18, 0.32, 0.46],
+    [t('Off'), tx('aim slowdown strength', 'Light'), t('Standard'), tx('aim slowdown strength', 'Strong')],
+  ],
+  [
+    "padSprint",
+    tx('gamepad setting', 'Sprint'),
+    ["toggle", "hold", "auto"],
+    [tx('sprint button mode', 'Toggle'), tx('sprint button mode', 'Hold'), t('Auto')],
+  ],
   [
     "padLayout",
-    "Button prompts",
+    t('Button prompts'),
     ["auto", "xbox", "ps", "switch"],
-    ["Auto", "Xbox", "PlayStation", "Switch"],
+    [t('Auto'), "Xbox", "PlayStation", "Switch"],
   ],
 ];
 
 /** Settings tab "Touch". */
 export const TOUCH_SETTING_ROWS: SettingRow[] = [
-  ["touchFire", "Auto-fire", ["target", "ads", "off"], ["On target", "Sights only", "Off"]],
-  ["touchLook", "Look sensitivity", 0.35, 2.2, 0.05, "×"],
-  ["touchADS", "Aim sensitivity", 0.2, 1, 0.02],
-  ["touchInvert", "Invert look Y"],
-  ["touchSprint", "Auto sprint"],
-  ["touchOpacity", "Button opacity", 0.35, 1, 0.05],
+  ["touchFire", t('Auto-fire'), ["target", "ads", "off"], [t('On target'), t('Sights only'), t('Off')]],
+  ["touchLook", t('Look sensitivity'), 0.35, 2.2, 0.05, "×"],
+  ["touchADS", t('Aim sensitivity'), 0.2, 1, 0.02],
+  ["touchInvert", t('Invert look Y')],
+  ["touchSprint", t('Auto sprint')],
+  ["touchOpacity", t('Button opacity'), 0.35, 1, 0.05],
 ];
 
 /** Settings tab "Display". */
 export const DISPLAY_SETTING_ROWS: SettingRow[] = [
   [
     "resolution",
-    "Resolution",
+    t('Resolution'),
     ["auto", "native", "film", "fast", "adaptive"],
-    ["Auto", "Native", "Supersampled", "Performance", "Adaptive 60"],
+    [t('Auto'), t('Native'), t('Supersampled'), tx('resolution option', 'Performance'), t('Adaptive 60')],
   ],
-  ["display", "HDR", ["auto", "off", "extended"], ["Auto", "Off", "Extended"]],
-  ["exposure", "Exposure", 0.45, 1.8, 0.01, "×"],
-  ["sharpness", "Sharpness", 0, 1, 0.01],
-  ["temporal", "Temporal reconstruction"],
+  ["display", t('HDR'), ["auto", "off", "extended"], [t('Auto'), t('Off'), tx('HDR option', 'Extended')]],
+  ["exposure", t('Exposure'), 0.45, 1.8, 0.01, "×"],
+  ["sharpness", t('Sharpness'), 0, 1, 0.01],
+  ["temporal", t('Temporal reconstruction')],
   [
     "lighting",
-    "Lighting",
+    t('Lighting'),
     ["auto", "cinematic", "balanced", "low"],
-    ["Auto", "Cinematic", "Balanced", "Low"],
+    [t('Auto'), tx('lighting quality', 'Cinematic'), tx('lighting quality', 'Balanced'), tx('lighting quality', 'Low')],
   ],
-  ["relief", "Surface depth", [0, 1], ["Off", "On"]],
-  ["reflections", "Reflections", [0, 1], ["Off", "On"]],
-  ["rays", "Ray tracing", [0, 1], ["Off", "On"]],
-  ["ao", "Ambient occlusion", [0, 1], ["Off", "On"]],
+  ["relief", t('Surface depth'), [0, 1], [t('Off'), t('On')]],
+  ["reflections", t('Reflections'), [0, 1], [t('Off'), t('On')]],
+  ["rays", t('Ray tracing'), [0, 1], [t('Off'), t('On')]],
+  ["ao", t('Ambient occlusion'), [0, 1], [t('Off'), t('On')]],
 ];
 
 /** Settings tab "Bodycam" (lens effects). */
 export const BODYCAM_SETTING_ROWS: SettingRow[] = [
-  ["distortion", "Wide-angle lens", 0, 1, 0.01],
-  ["readout", "Rolling shutter", 0, 1, 0.05],
-  ["rain", "Rain on lens"],
-  ["grain", "Sensor grain", 0, 1.5, 0.01],
-  ["aberration", "Chromatic aberration", 0, 1, 0.01],
-  ["bloom", "Bloom", 0, 1.2, 0.01],
-  ["fog", "Volumetric haze", 0, 1.2, 0.01],
+  ["distortion", t('Wide-angle lens'), 0, 1, 0.01],
+  ["readout", t('Rolling shutter'), 0, 1, 0.05],
+  ["rain", t('Rain on lens')],
+  ["grain", t('Sensor grain'), 0, 1.5, 0.01],
+  ["aberration", t('Chromatic aberration'), 0, 1, 0.01],
+  ["bloom", t('Bloom'), 0, 1.2, 0.01],
+  ["fog", t('Volumetric haze'), 0, 1.2, 0.01],
 ];

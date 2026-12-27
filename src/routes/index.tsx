@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { site, siteUrl } from '~/lib/site';
 import { seo } from '~/utils/seo';
+import { t } from '~/game/i18n';
 import antonCss from '@fontsource/anton/latin-400.css?url';
 import barlowCondensedCss from '@fontsource/barlow-condensed/latin-600.css?url';
 import plexMonoCss from '@fontsource/ibm-plex-mono/latin-500.css?url';
@@ -66,11 +67,13 @@ function GamePage() {
   useEffect(() => {
     if (started || import.meta.env.SSR) return;
     started = true;
+    // Set here, not in the markup: the server renders in English and the language is only known in the browser.
+    document.getElementById('view')?.setAttribute('aria-label', t('Saint-Martin station'));
     import('~/game/app/game-session-bootstrap').catch((error) => {
       const message = document.createElement('p');
       message.style.cssText =
         'font:16px/1.6 monospace;position:fixed;inset:30%;color:white;z-index:5';
-      message.textContent = 'Cannot load the game. ' + error.message;
+      message.textContent = t('Cannot load the game.') + ' ' + error.message;
       document.body.appendChild(message);
       console.error(error);
     });

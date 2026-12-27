@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 /** UTC calendar day (`YYYY-MM-DD`) of a timestamp. */
 export const formatUtcDay = (timestamp: number = Date.now()): string => new Date(timestamp).toISOString().slice(0, 10);
 
@@ -7,14 +9,18 @@ export function isValidUtcDay(day: unknown): boolean {
   return Number.isFinite(parsed) && formatUtcDay(parsed) === day;
 }
 
+/**
+ * `id` is what the scoring rules match on. `reward` is the whole reward phrase
+ * ("+125 per headshot kill"), one text so each language can order it its own way.
+ */
 export const DAILY_CHALLENGE_BONUSES = [
-  { id: 'head', title: 'Head hunter', points: 125, text: 'per headshot kill' },
-  { id: 'close', title: 'Close quarters', points: 175, text: 'per kill within four metres' },
-  { id: 'flare', title: 'Signal fire', points: 250, text: 'per flare kill or ambush' },
-  { id: 'rapid', title: 'Fast track', points: 100, text: 'per kill within 0.8s of another' },
-  { id: 'smg', title: 'Three round burst', points: 125, text: 'per R3 burst SMG kill' },
-  { id: 'marksman', title: 'Dead centre', points: 150, text: 'per V9 marksman kill' },
-  { id: 'shotgun', title: 'Buckshot', points: 150, text: 'per F12 shotgun kill' },
+  { id: 'head', title: t('Head hunter'), points: 125, reward: t('+{points} per headshot kill', { points: 125 }) },
+  { id: 'close', title: t('Close quarters'), points: 175, reward: t('+{points} per kill within four metres', { points: 175 }) },
+  { id: 'flare', title: t('Signal fire'), points: 250, reward: t('+{points} per flare kill or ambush', { points: 250 }) },
+  { id: 'rapid', title: t('Fast track'), points: 100, reward: t('+{points} per kill within 0.8s of another', { points: 100 }) },
+  { id: 'smg', title: t('Three round burst'), points: 125, reward: t('+{points} per R3 burst SMG kill', { points: 125 }) },
+  { id: 'marksman', title: t('Dead centre'), points: 150, reward: t('+{points} per V9 marksman kill', { points: 150 }) },
+  { id: 'shotgun', title: t('Buckshot'), points: 150, reward: t('+{points} per F12 shotgun kill', { points: 150 }) },
 ];
 
 /** The bonus objective of a challenge day; the list rotates daily. */

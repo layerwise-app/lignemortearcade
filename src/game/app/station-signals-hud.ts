@@ -1,13 +1,58 @@
 import { ARCADE_PERKS } from '../core/arcade-perks-combo-scoring';
 import { MOVING_TRAIN_TRACK_X, TRAIN_COACH_HALF_WIDTH } from '../core/train-glass-station-fire';
+import { formatNumber, t, tn, tx } from '../i18n';
 
-export const formatKillCount = (count: number): string => count + (count === 1 ? ' kill' : ' kills');
+/**
+ * Wraps a formatter of one small whole number (seconds, metres, a kill count) so each value is
+ * translated once; the HUD asks for these texts every frame.
+ */
+export function cacheHudText(format: (value: number) => string): (value: number) => string {
+  const cache = new Map<number, string>();
+  return (value) => {
+    let text = cache.get(value);
+    if (text === undefined) {
+      cache.set(value, (text = format(value)));
+    }
+    return text;
+  };
+}
+
+export const formatKillCount = cacheHudText((count) => tn('{count} kill', '{count} kills', count));
+
+/** Countdown seconds as shown on the compact HUD panels and touch buttons, e.g. "7s". */
+export const formatCompactSeconds = cacheHudText((seconds) => t('{seconds}s', { seconds: seconds }));
+
+/** A meter's charge as a percentage, e.g. "45%". */
+export const formatChargePercent = cacheHudText((percent) => t('{percent}%', { percent: percent }));
+
+const formatMetres = cacheHudText((metres) => t('{distance} m', { distance: metres }));
+const formatEastPlatformDistance = cacheHudText((metres) => t('East platform   {distance} m', { distance: metres }));
+const formatAssaultBonus = cacheHudText((bonus) => t('×{bonus} pts', { bonus: bonus }));
 
 export const WEAPON_HUD_TITLES: Record<string, string> = {
-  carbine: 'M7C   /   AUTO',
-  shotgun: 'F12   /   PUMP',
-  marksman: 'V9   /   SEMI',
-  smg: 'R3   /   BURST',
+  carbine: t('M7C   /   AUTO'),
+  shotgun: t('F12   /   PUMP'),
+  marksman: t('V9   /   SEMI'),
+  smg: t('R3   /   BURST'),
+};
+
+/** Names of the station areas, keyed by the label the simulation stores on a bonus zone. */
+const STATION_AREA_NAMES: Record<string, string> = {
+  Concourse: t('Concourse'),
+  'Ticket hall': t('Ticket hall'),
+  'West platform': t('West platform'),
+  'East platform': t('East platform'),
+};
+
+/** Opening stamp of a Daily challenge run, keyed by the id of the day's bonus objective. */
+const DAILY_BONUS_STAMPS: Record<string, (points: number) => string> = {
+  head: (points) => t('Daily  /  +{points} per headshot kill', { points: points }),
+  close: (points) => t('Daily  /  +{points} per kill within four metres', { points: points }),
+  flare: (points) => t('Daily  /  +{points} per flare kill or ambush', { points: points }),
+  rapid: (points) => t('Daily  /  +{points} per kill within 0.8s of another', { points: points }),
+  smg: (points) => t('Daily  /  +{points} per R3 burst SMG kill', { points: points }),
+  marksman: (points) => t('Daily  /  +{points} per V9 marksman kill', { points: points }),
+  shotgun: (points) => t('Daily  /  +{points} per F12 shotgun kill', { points: points }),
 };
 
 export const WEAPON_SHORT_CODES: Record<string, string> = { carbine: 'M7C', shotgun: 'F12', marksman: 'V9', smg: 'R3' };
@@ -73,8 +118,8 @@ export function createStationSignalsHud(hudRoot: any) {
       <s><i></i></s></div>
     <div id="inspector" hidden><span>Le Contrôleur</span><b></b><s><i></i></s><s><i></i></s></div>
     <div id="commands" hidden>
-      <div id="drive"><kbd>T</kbd><span>Overdrive</span><b></b><s><i></i></s></div>
-      <div id="chance"><kbd>Y</kbd><span>Roulette</span><b></b><s><i></i></s></div>
+      <div id="drive"><kbd>T</kbd><span>${t('Overdrive')}</span><b></b><s><i></i></s></div>
+      <div id="chance"><kbd>Y</kbd><span>${t('Roulette')}</span><b></b><s><i></i></s></div>
     </div>
     <div id="alarms" hidden>
       <svg viewBox="0 0 68 26" aria-hidden="true"><path d="M2 14 34 2 66 14 34 9Z M15 22 34 14 53 22 34 20Z"/></svg>
@@ -108,8 +153,11 @@ export function createStationSignalsHud(hudRoot: any) {
   let seenArcade: any = null;
   let usingGamepad = false;
   let usingTouch = false;
+  let departKills = -1;
+  let departScore = -1;
+  let departSummary = '';
   const overdriveHint = (): string =>
-    usingTouch ? 'Tap Overdrive' : usingGamepad ? 'D-pad ↑ for Overdrive' : 'Press T for Overdrive';
+    usingTouch ? t('Tap Overdrive') : usingGamepad ? t('D-pad ↑ for Overdrive') : t('Press T for Overdrive');
 
   function setDevice(padLabels: any, touch: boolean = false): void {
     const showingOverdriveHint = byId.stamped.textContent === overdriveHint();
@@ -126,6 +174,7 @@ export function createStationSignalsHud(hudRoot: any) {
     lastArmorBreakTime = -10;
     shownCharge = -1;
     seenArcade = null;
+    departKills = departScore = -1;
   }
 
   function stamp(time: number, text: string, duration: number = 1.44): void {
@@ -137,11 +186,11 @@ export function createStationSignalsHud(hudRoot: any) {
     for (const event of game.events) {
       if (event.type === 'unavailable') {
         if (event.action === 'bank') {
-          stamp(time, 'Chain 2 kills to bank a bonus');
+          stamp(time, t('Chain 2 kills to bank a bonus'));
         } else {
           stamp(
             time,
-            event.needed + (event.needed === 1 ? ' more kill' : ' kills') + ' at ×8 to charge Overdrive',
+            tn('{count} more kill at ×8 to charge Overdrive', '{count} kills at ×8 to charge Overdrive', event.needed),
             1.8,
           );
         }
@@ -149,20 +198,22 @@ export function createStationSignalsHud(hudRoot: any) {
       if (event.type === 'upgrade') {
         stamp(
           time,
-          ARCADE_PERKS[event.perk].name + '   /   ' + (ARCADE_PERKS[event.perk].cap ? 'Rank ' + event.rank : 'Applied'),
+          ARCADE_PERKS[event.perk].cap
+            ? t('{perk}   /   Rank {rank}', { perk: ARCADE_PERKS[event.perk].name, rank: event.rank })
+            : t('{perk}   /   Applied', { perk: ARCADE_PERKS[event.perk].name }),
         );
       }
       if (event.type === 'roulette') {
-        stamp(time, 'Get 3 kills with the ' + WEAPON_SHORT_CODES[event.weapon] + ' in 10s', 2.4);
+        stamp(time, t('Get 3 kills with the {weapon} in 10s', { weapon: WEAPON_SHORT_CODES[event.weapon] }), 2.4);
       }
       if (event.type === 'jackpot') {
-        stamp(time, 'Roulette  /  Jackpot!');
+        stamp(time, t('Roulette  /  Jackpot!'));
       }
       if (event.type === 'missed') {
-        stamp(time, 'Roulette expired', 1.1);
+        stamp(time, t('Roulette expired'), 1.1);
       }
       if (event.type === 'overdrive') {
-        stamp(time, 'Overdrive  /  +35% damage');
+        stamp(time, t('Overdrive  /  +35% damage'));
       }
       if (event.type === 'charged') {
         stamp(time, overdriveHint(), 2.4);
@@ -173,7 +224,7 @@ export function createStationSignalsHud(hudRoot: any) {
         }
         plateUntil = time + (event.broken ? 0.65 : 0.24);
         toggleSignalClass(byId.plated, 'broken', event.broken);
-        setSignalText(byId.plated.lastElementChild, event.broken ? 'Armour broken' : 'Armour');
+        setSignalText(byId.plated.lastElementChild, event.broken ? t('Armour broken') : t('Armour'));
       }
     }
   }
@@ -206,39 +257,44 @@ export function createStationSignalsHud(hudRoot: any) {
     setSignalVisible(arrow, approaching && !express);
     setSignalVisible(service.lastElementChild, assault);
     if (express) {
-      setSignalText(serviceTitle, 'Express');
-      setSignalText(serviceValue, ceilCountdownSeconds(remaining) + 's');
-      setSignalText(serviceHint, 'Clear the east track');
+      setSignalText(serviceTitle, tx('train service', 'Express'));
+      setSignalText(serviceValue, formatCompactSeconds(ceilCountdownSeconds(remaining)));
+      setSignalText(serviceHint, t('Clear the east track'));
     } else if (approaching) {
       const metres = pointArrowAtTarget(arrow, camera, EAST_PLATFORM_WAYPOINT);
-      setSignalText(serviceTitle, 'Incoming');
-      setSignalText(serviceValue, ceilCountdownSeconds(remaining + (phase === 'warning' ? 6 : 0)) + 's');
+      setSignalText(serviceTitle, tx('train service', 'Incoming'));
+      setSignalText(serviceValue, formatCompactSeconds(ceilCountdownSeconds(remaining + (phase === 'warning' ? 6 : 0))));
       const near = metres < 4;
       const behindTrain = camera.x < MOVING_TRAIN_TRACK_X - TRAIN_COACH_HALF_WIDTH - 0.46 && phase === 'arrival';
       setSignalVisible(arrow, !near && !behindTrain);
       setSignalText(
         serviceHint,
         onTrack
-          ? 'Get off the track'
+          ? t('Get off the track')
           : behindTrain
-            ? 'Keep clear of the train'
+            ? t('Keep clear of the train')
             : near
-              ? 'East platform  /  Stay mobile'
-              : 'East platform   ' + metres + ' m',
+              ? t('East platform  /  Stay mobile')
+              : formatEastPlatformDistance(metres),
       );
     } else if (assault) {
       const seconds = ceilCountdownSeconds(remaining);
       setSignalText(serviceTitle, padSignalTwoDigits(Math.floor(seconds / 60)) + ':' + padSignalTwoDigits(seconds % 60));
-      setSignalText(serviceValue, '×' + line.bonus + ' pts');
-      setSignalText(serviceHint, 'Survive   /   Unlimited ammo');
+      setSignalText(serviceValue, formatAssaultBonus(line.bonus));
+      setSignalText(serviceHint, t('Survive   /   Unlimited ammo'));
       setMeterScaleX(service.lastElementChild.firstElementChild, remaining / 60);
     } else if (departing) {
-      setSignalText(serviceTitle, 'Survived');
-      setSignalText(serviceValue, '+' + (game.hud.wave * 1e3).toLocaleString('en-US'));
-      setSignalText(
-        serviceHint,
-        formatKillCount(game.arcade.trainKills) + ' for ' + game.arcade.trainScore.toLocaleString('en-US') + ' pts',
-      );
+      const { trainKills, trainScore } = game.arcade;
+      if (trainKills !== departKills || trainScore !== departScore) {
+        departKills = trainKills;
+        departScore = trainScore;
+        departSummary = tn('{count} kill for {score} pts', '{count} kills for {score} pts', trainKills, {
+          score: formatNumber(trainScore),
+        });
+      }
+      setSignalText(serviceTitle, tx('last train', 'Survived'));
+      setSignalText(serviceValue, '+' + formatNumber(game.hud.wave * 1e3));
+      setSignalText(serviceHint, departSummary);
     }
   }
 
@@ -280,9 +336,9 @@ export function createStationSignalsHud(hudRoot: any) {
       const metres = pointArrowAtTarget(routeArrow, camera, hotspot);
       toggleSignalClass(route, 'inside', hotspot.active);
       setSignalVisible(routeArrow, !hotspot.active);
-      setSignalText(routeDistance, hotspot.active ? 'Zone active' : metres + ' m');
-      setSignalText(route.children[2], ceilCountdownSeconds(hotspot.remaining) + 's');
-      setSignalText(route.lastElementChild, hotspot.label);
+      setSignalText(routeDistance, hotspot.active ? t('Zone active') : formatMetres(metres));
+      setSignalText(route.children[2], formatCompactSeconds(ceilCountdownSeconds(hotspot.remaining)));
+      setSignalText(route.lastElementChild, STATION_AREA_NAMES[hotspot.label] || hotspot.label);
     }
     const boss = game.enemies.find((enemy: any) => enemy.role === 'boss' && enemy.death < 0);
     setSignalVisible(inspector, boss);
@@ -291,16 +347,16 @@ export function createStationSignalsHud(hudRoot: any) {
       const armorTotal = Math.max(0, boss.armor?.head || 0) + Math.max(0, boss.armor?.chest || 0);
       toggleSignalClass(inspector, 'warn', boss.charge);
       const status = boss.charge
-        ? 'Sidestep'
+        ? tx('boss status', 'Sidestep')
         : boss.falter > 0
-          ? 'Stunned'
+          ? tx('boss status', 'Stunned')
           : armorTotal
             ? boss.armor.head
               ? boss.armor.chest
-                ? 'Armoured'
-                : 'Chest exposed'
-              : 'Visor broken'
-            : 'Exposed';
+                ? tx('boss status', 'Armoured')
+                : tx('boss status', 'Chest exposed')
+              : tx('boss status', 'Visor broken')
+            : tx('boss status', 'Exposed');
       setSignalText(inspector.children[1], status);
       setMeterScaleX(bossHealthFill, boss.health / boss.maxHealth);
       setMeterScaleX(bossArmorFill, armorTotal / 400);
@@ -317,7 +373,13 @@ export function createStationSignalsHud(hudRoot: any) {
       toggleSignalClass(drive, 'current', overdriveActive);
       setSignalText(
         drive.children[2],
-        overdriveActive ? ceilCountdownSeconds(overdrive) + 's' : overdriveReady ? 'Ready' : charge ? charge + '%' : '×8',
+        overdriveActive
+          ? formatCompactSeconds(ceilCountdownSeconds(overdrive))
+          : overdriveReady
+            ? tx('Overdrive charge', 'Ready')
+            : charge
+              ? formatChargePercent(charge)
+              : '×8',
       );
       if (overdriveActive || charge !== shownCharge) {
         setMeterScaleX(driveFill, overdriveActive ? overdrive / arcade.duration : charge / 100);
@@ -333,12 +395,12 @@ export function createStationSignalsHud(hudRoot: any) {
           usingGamepad ? (game.weapon.weapon === roulette.weapon ? '✓' : '→') : roulette.slot,
         );
         setSignalText(chance.children[1], WEAPON_SHORT_CODES[roulette.weapon] + '   ' + roulette.kills + '/3');
-        setSignalText(chance.children[2], ceilCountdownSeconds(roulette.remaining) + 's');
+        setSignalText(chance.children[2], formatCompactSeconds(ceilCountdownSeconds(roulette.remaining)));
         setMeterScaleX(chanceFill, roulette.remaining / 10);
       } else {
         setSignalText(chance.firstElementChild, usingGamepad ? '↓' : 'Y');
-        setSignalText(chance.children[1], 'Roulette');
-        setSignalText(chance.children[2], cooldown ? ceilCountdownSeconds(cooldown) + 's' : '');
+        setSignalText(chance.children[1], t('Roulette'));
+        setSignalText(chance.children[2], cooldown ? formatCompactSeconds(ceilCountdownSeconds(cooldown)) : '');
         setMeterScaleX(chanceFill, cooldown ? 1 - cooldown / 10 : 0);
       }
     }
@@ -362,8 +424,9 @@ export function createStationSignalsHud(hudRoot: any) {
     }
     if (arcade && seenArcade !== arcade) {
       seenArcade = arcade;
-      if (arcade.offer && time < 2) {
-        stamp(time, 'Daily  /  +' + arcade.offer.points + ' ' + arcade.offer.text, 3.8);
+      const dailyStamp = time < 2 && arcade.offer && DAILY_BONUS_STAMPS[arcade.offer.id];
+      if (dailyStamp) {
+        stamp(time, dailyStamp(arcade.offer.points), 3.8);
       }
     }
     if (arcade) {

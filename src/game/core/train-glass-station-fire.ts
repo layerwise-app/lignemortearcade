@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 export const MOVING_TRAIN_TRACK_X = 1.992;
 export const TRAIN_COACH_LENGTH = 15.36;
 export const TRAIN_COACH_HALF_WIDTH = 1.31;
@@ -251,7 +253,7 @@ export function pairStationFiresWithLights({ lights, marks }: { lights: any[]; m
         position[1] > markY &&
         position[1] < markY + 1.4,
     );
-    if (lightIndex < 0 || usedLights.has(lightIndex)) throw Error('Unpaired station fire at ' + mark.p);
+    if (lightIndex < 0 || usedLights.has(lightIndex)) throw Error(t('Unpaired station fire at {position}', { position: String(mark.p) }));
     usedLights.add(lightIndex);
     sites.push({ source: lightIndex, mark: mark, light: lights[lightIndex] });
   }
@@ -301,7 +303,7 @@ export class StationFireSet {
 
   constructor(station: { lights: any[]; marks?: any[] }) {
     this.list = pairStationFiresWithLights(station);
-    if (this.list.length > MAX_STATION_FIRES) throw Error('Too many combustion sites in station');
+    if (this.list.length > MAX_STATION_FIRES) throw Error(t('Too many combustion sites in station'));
     this.gain = new Float32Array(station.lights.length).fill(1);
     this.tick = -1;
   }

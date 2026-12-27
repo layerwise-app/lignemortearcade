@@ -1,6 +1,7 @@
 import { ARCADE_PERKS } from '../core/arcade-perks-combo-scoring';
 import { formatScoreNumber } from './arcade-score-hud';
 import { applyBindingCaptions } from './gamepad-input-controller';
+import { t, tx } from '../i18n';
 
 /** SVG path data of the upgrade ticket icons, by perk icon name. */
 export const UPGRADE_ICON_PATHS: Record<string, string> = {
@@ -28,12 +29,16 @@ export const padTicketNumber = (value: number | string): string => String(value)
 export function renderUpgradeTicket(game: any, perkId: string, slot: number): string {
   const perk = ARCADE_PERKS[perkId];
   const nextRank = (game.arcade.perks[perkId] || 0) + 1;
-  const rankLabel = perk.cap ? 'Rank ' + padTicketNumber(nextRank) + ' / ' + padTicketNumber(perk.cap) : 'Single use';
+  const rankLabel = perk.cap
+    ? t('Rank {rank} / {cap}', { rank: padTicketNumber(nextRank), cap: padTicketNumber(perk.cap) })
+    : t('Single use');
   const wave = game.arcade.draft.wave;
   const description =
     perkId === 'credit'
-      ? 'Secure ' + formatScoreNumber(1e3 * wave) + ' points immediately.'
-      : perk.desc.replace('Press T', 'Press <span data-binding="T">T</span>');
+      ? t('Secure {points} points immediately.', { points: formatScoreNumber(1e3 * wave) })
+      : perkId === 'charge'
+        ? t('Store a full Overdrive charge. Press {key} to use it.', { key: '<span data-binding="T">T</span>' })
+        : perk.desc;
   return (
     '<button data-ticket="' +
     slot +
@@ -49,7 +54,9 @@ export function renderUpgradeTicket(game: any, perkId: string, slot: number): st
     description +
     '</span></span><span class="stub tail">' +
     rankLabel +
-    '<i>Choose  ›</i></span></button>'
+    '<i>' +
+    tx('pick this upgrade', 'Choose') +
+    '  ›</i></span></button>'
   );
 }
 
@@ -68,23 +75,23 @@ export function createUpgradeDraftScreen(parent: any, actions: any) {
     if (hint)
       hint.textContent =
         document.body.dataset.input === 'touch'
-          ? 'Tap a ticket to choose'
+          ? t('Tap a ticket to choose')
           : glyphs
-            ? '← →   Select    /    ' + glyphs.a + '   Choose'
-            : 'Choose 1 / 2 / 3 to continue';
+            ? '← →   ' + tx('move between upgrades', 'Select') + '    /    ' + glyphs.a + '   ' + tx('pick this upgrade', 'Choose')
+            : t('Choose 1 / 2 / 3 to continue');
   }
   function show(game: any): void {
     const { wave, hand } = game.arcade.draft;
     const nextWave = wave + 1;
     const nextWaveLabel =
       nextWave % 5 === 0
-        ? 'Last Train · Survive 60 seconds'
+        ? t('Last Train · Survive 60 seconds')
         : nextWave % 4 === 0 || nextWave % 5 === 1
-          ? 'The Inspector'
+          ? t('The Inspector')
           : nextWave % 3 === 0
-            ? 'Runner rush'
-            : 'Platform assault';
-    const reportTitle = game.arcade.untouched ? 'Perfect wave' : 'Wave clear';
+            ? t('Runner rush')
+            : t('Platform assault');
+    const reportTitle = game.arcade.untouched ? t('Perfect wave') : t('Wave clear');
     const score = game.score;
     section.innerHTML =
       '<div class="draft-sheet"><div class="report"><span class="line">9</span>' +
@@ -92,20 +99,30 @@ export function createUpgradeDraftScreen(parent: any, actions: any) {
       '<s></s><b>' +
       padTicketNumber(wave) +
       '</b>  /  ' +
-      formatScoreNumber(score.total) +
-      ' pts</div><h2 id="draftTitle">Choose an upgrade</h2><div class="next">Wave ' +
-      padTicketNumber(nextWave) +
+      t('{points} pts', { points: formatScoreNumber(score.total) }) +
+      '</div><h2 id="draftTitle">' +
+      t('Choose an upgrade') +
+      '</h2><div class="next">' +
+      t('Wave {wave}', { wave: padTicketNumber(nextWave) }) +
       '<i></i>' +
       nextWaveLabel +
       '</div><div class="tickets">' +
       hand.map((perkId: string, index: number) => renderUpgradeTicket(game, perkId, index + 1)).join('') +
-      '</div><div class="ledger"><span>Health <b>' +
+      '</div><div class="ledger"><span>' +
+      t('Health') +
+      ' <b>' +
       Math.ceil(game.player.health) +
-      '</b></span><span>Chain <b>' +
+      '</b></span><span>' +
+      tx('combo count', 'Chain') +
+      ' <b>' +
       score.combo +
-      '</b></span><span>At risk <b>' +
+      '</b></span><span>' +
+      tx('unbanked bonus points', 'At risk') +
+      ' <b>' +
       formatScoreNumber(score.pot) +
-      '</b></span><span class="hint">Choose 1 / 2 / 3 to continue</span></div></div>';
+      '</b></span><span class="hint">' +
+      t('Choose 1 / 2 / 3 to continue') +
+      '</span></div></div>';
     setDevice(padGlyphs);
     section.hidden = false;
     const tickets = [...section.querySelectorAll('[data-ticket]')] as HTMLElement[];

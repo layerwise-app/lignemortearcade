@@ -1,6 +1,8 @@
 import { SKELETON_JOINT_NAMES } from '../core/skeleton-rest-train-wake-kick';
 import { clampSim, smoothstepUnit, viewDirectionFromAngles } from '../core/sim-math-box-colliders';
 import { buildEnemyHitCapsules, enemyNearAimRay, rayCapsuleDistance } from '../core/enemy-hit-zones-ballistics';
+import { formatNumber, t, tx } from '../i18n';
+import { formatChargePercent, formatCompactSeconds } from './station-signals-hud';
 
 /** Player settings read by the touch controls. */
 interface TouchSettings {
@@ -212,35 +214,35 @@ export function renderTouchHelpHtml(settings: TouchSettings): string {
   return (
     [
       [
-        "Movement",
+        t("Movement"),
         [
-          ["Left side", "Drag to move"],
-          ["Right side", "Drag to look"],
-          ["sprint", settings.touchSprint ? "Push far forward to sprint" : "Sprint off in Settings"],
-          ["jump", "Jump or climb"],
-          ["crouch", "Toggle crouch"],
-          ["light", "Toggle flashlight"],
+          [t("Left side"), t("Drag to move")],
+          [t("Right side"), t("Drag to look")],
+          ["sprint", settings.touchSprint ? t("Push far forward to sprint") : t("Sprint off in Settings")],
+          ["jump", t("Jump or climb")],
+          ["crouch", t("Toggle crouch")],
+          ["light", t("Toggle flashlight")],
         ],
       ],
       [
-        "Weapons",
+        t("Weapons"),
         [
-          ["aim", "Toggle sights"],
-          ["fire", "Hold and drag to fire"],
-          ["reload", "Tap ammo to reload"],
-          ["swap", "Cycle four weapons"],
-          ["melee", "Melee strike"],
-          ["flare", "Throw a flare"],
+          ["aim", t("Toggle sights")],
+          ["fire", t("Hold and drag to fire")],
+          ["reload", t("Tap ammo to reload")],
+          ["swap", t("Cycle four weapons")],
+          ["melee", t("Melee strike")],
+          ["flare", t("Throw a flare")],
         ],
       ],
       [
-        "Survival",
+        t("Survival"),
         [
-          ["use", "Take supplies or extract"],
-          ["bank", "Bank your bonus"],
-          ["overdrive", "Use Overdrive"],
-          ["roulette", "Start roulette"],
-          ["pause", "Pause or change settings"],
+          ["use", t("Take supplies or extract")],
+          ["bank", t("Bank your bonus")],
+          ["overdrive", t("Use Overdrive")],
+          ["roulette", t("Start roulette")],
+          ["pause", t("Pause or change settings")],
         ],
       ],
     ] as [string, [string, string][]][]
@@ -290,10 +292,13 @@ export const setAriaPressed = (element: HTMLElement, pressed: boolean) => {
   if (element.getAttribute("aria-pressed") !== String(pressed)) element.setAttribute("aria-pressed", String(pressed));
 };
 
-export const formatCeilSeconds = (seconds: number) => Math.ceil(seconds) + "s";
+export const formatCeilSeconds = (seconds: number) => formatCompactSeconds(Math.ceil(seconds));
 
 /** Short weapon labels shown on the touch buttons. */
 export const WEAPON_SHORT_LABELS: Record<string, string> = { carbine: "M7C", shotgun: "F12", marksman: "V9", smg: "R3" };
+
+/** Caption of the interact button for each prompt the simulation can raise. */
+const TOUCH_USE_CAPTIONS: Record<string, string> = { ammo: tx("touch button", "Supply"), health: t("First aid"), extract: t("Extract") };
 
 /** Builds the on-screen touch controls and returns the functions that keep them up to date. */
 export function createTouchOverlay() {
@@ -301,20 +306,20 @@ export function createTouchOverlay() {
   root.id = "touch";
   root.hidden = true;
   root.innerHTML = `
-    <div class="thumb-stick" aria-hidden="true">${touchIconSvg("sprint")}<i></i><span>Move</span></div>
-    <div class="thumb-guide" aria-hidden="true"><i></i><span>Drag to look</span></div>
-    ${touchButtonHtml("pause", "Pause")}
-    <div class="touch-kit">${touchButtonHtml("light", "Flashlight")}${touchButtonHtml("flare", "Throw flare", "<b></b>")}${touchButtonHtml("melee", "Melee")}</div>
+    <div class="thumb-stick" aria-hidden="true">${touchIconSvg("sprint")}<i></i><span>${tx("thumb stick", "Move")}</span></div>
+    <div class="thumb-guide" aria-hidden="true"><i></i><span>${t("Drag to look")}</span></div>
+    ${touchButtonHtml("pause", t("Pause"))}
+    <div class="touch-kit">${touchButtonHtml("light", t("Flashlight"))}${touchButtonHtml("flare", t("Throw flare"), "<b></b>")}${touchButtonHtml("melee", t("Melee"))}</div>
     <div class="touch-combat">
-      ${touchButtonHtml("aim", "Aim down sights")}${touchButtonHtml("fire", "Fire")}${touchButtonHtml("jump", "Jump or climb")}${touchButtonHtml("crouch", "Crouch")}
+      ${touchButtonHtml("aim", t("Aim down sights"))}${touchButtonHtml("fire", tx("weapon action", "Fire"))}${touchButtonHtml("jump", t("Jump or climb"))}${touchButtonHtml("crouch", t("Crouch"))}
     </div>
     <div class="touch-weapon">
-      ${touchButtonHtml("swap", "Next weapon", "<span></span>")}${touchButtonHtml("reload", "Reload", "<b></b><small></small>")}
+      ${touchButtonHtml("swap", t("Next weapon"), "<span></span>")}${touchButtonHtml("reload", t("Reload"), "<b></b><small></small>")}
     </div>
-    ${touchButtonHtml("use", "Interact", "<span></span>")}
-    ${touchButtonHtml("bank", "Bank combo bonus", "<span></span>")}
+    ${touchButtonHtml("use", t("Interact"), "<span></span>")}
+    ${touchButtonHtml("bank", t("Bank combo bonus"), "<span></span>")}
     <div class="touch-bonus">
-      ${touchButtonHtml("overdrive", "Overdrive", "<span></span>")}${touchButtonHtml("roulette", "Weapon roulette", "<span></span>")}
+      ${touchButtonHtml("overdrive", t("Overdrive"), "<span></span>")}${touchButtonHtml("roulette", t("Weapon roulette"), "<span></span>")}
     </div>`;
   // Cast: the Cloudflare worker typings in this project shadow the DOM `append` overloads.
   (document.body as any).append(root);
@@ -371,12 +376,12 @@ export function createTouchOverlay() {
 
   function update(game: any, toggles: TouchToggles): void {
     const { hud, arcade, score, weapon } = game;
-    const prompt = ({ ammo: "Supply", health: "First aid", extract: "Extract" } as Record<string, string>)[hud.prompt];
+    const prompt = TOUCH_USE_CAPTIONS[hud.prompt];
     const unlimited = game.arsenal.unlimited;
     setElementShown(useButton, prompt);
     buttons.jump.classList.toggle("ready", hud.prompt === "mantle");
     if (prompt) setTextIfChangedTouchControls(useButton.lastElementChild, prompt);
-    setTextIfChangedTouchControls(swapButton.lastElementChild, WEAPON_SHORT_LABELS[weapon.weapon] || "Swap");
+    setTextIfChangedTouchControls(swapButton.lastElementChild, WEAPON_SHORT_LABELS[weapon.weapon] || tx("weapon button", "Swap"));
     setTextIfChangedTouchControls(ammoCount, unlimited ? "∞" : String(hud.ammo).padStart(2, "0"));
     setTextIfChangedTouchControls(reloadButton.lastElementChild, unlimited ? "" : "/ " + String(hud.reserve).padStart(2, "0"));
     reloadButton.classList.toggle("low", !unlimited && hud.ammo <= Math.ceil(hud.capacity * 0.18));
@@ -393,13 +398,13 @@ export function createTouchOverlay() {
     if (!showBonus) return;
     if (score.pot && shownPot !== score.pot) {
       shownPot = score.pot;
-      setTextIfChangedTouchControls(bankButton.lastElementChild, "Bank +" + score.pot.toLocaleString("en-US"));
+      setTextIfChangedTouchControls(bankButton.lastElementChild, t("Bank +{points}", { points: formatNumber(score.pot) }));
     }
     const { overdrive, charge, roulette, cooldown } = arcade;
     overdriveButton.classList.toggle("ready", overdrive > 0 || charge >= 100);
     setTextIfChangedTouchControls(
       overdriveButton.lastElementChild,
-      overdrive > 0 ? formatCeilSeconds(overdrive) : charge >= 100 ? "Ready" : charge ? charge + "%" : "×8",
+      overdrive > 0 ? formatCeilSeconds(overdrive) : charge >= 100 ? tx("Overdrive charge", "Ready") : charge ? formatChargePercent(charge) : "×8",
     );
     rouletteButton.classList.toggle("ready", !!roulette);
     rouletteButton.classList.toggle("unavailable", !roulette && cooldown > 0);
@@ -409,7 +414,7 @@ export function createTouchOverlay() {
         ? WEAPON_SHORT_LABELS[roulette.weapon] + " " + roulette.kills + "/3 " + formatCeilSeconds(roulette.remaining)
         : cooldown
           ? formatCeilSeconds(cooldown)
-          : "Roll",
+          : tx("roulette button", "Roll"),
     );
   }
 

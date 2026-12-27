@@ -10,6 +10,7 @@ import { GBUFFER_TARGET_FORMATS, HDR_COLOR_FORMAT, SUN_SHADOW_DEPTH_FORMAT } fro
 import trainWindowsShader from '../shaders/train-windows.wgsl?raw';
 import { MOVING_TRAIN_TRACK_X, STATION_Z_MARKERS_E6, TRAIN_COACH_LENGTH, TRAIN_COACH_Z_OFFSETS, TRAIN_DOOR_LEAF_TRAVEL, getTrainDoorRattleOffset } from '../core/train-glass-station-fire';
 import { SPILLED_LUGGAGE_SPOTS } from '../core/platform-small-props-tumbling-body';
+import { t } from '../i18n';
 
 /** 5x7 dot-matrix glyphs for the platform departure board: five column bytes in hex per character. */
 export const DEPARTURE_BOARD_GLYPHS: Record<string, string> = {
@@ -123,7 +124,7 @@ export class DepartureBoardTexture {
     let column = 1 + Math.floor((DEPARTURE_BOARD_WIDTH - text.length * 6) * 0.5);
     for (const char of text) {
       const glyph = DEPARTURE_BOARD_GLYPHS[char === 'É' || char === 'Ê' ? 'E' : char];
-      if (!glyph) throw Error('No glyph ' + char);
+      if (!glyph) throw Error(t('No glyph {character}', { character: char }));
       if (char === 'É' || char === 'Ê') {
         this.data[column + 2 + DEPARTURE_BOARD_WIDTH] = this.data[column + 1 + 2 * DEPARTURE_BOARD_WIDTH] = 255;
         if (char === 'Ê') this.data[column + 3 + 2 * DEPARTURE_BOARD_WIDTH] = 255;
@@ -665,7 +666,7 @@ export class RollingStockRenderer {
     for (const part of this.parts)
       if (part.n) {
         this.count += part.n;
-        if (this.count > MAX_STATION_PART_INSTANCES) throw Error('Station part budget exceeded');
+        if (this.count > MAX_STATION_PART_INSTANCES) throw Error(t('Station part budget exceeded'));
         rowsWritten = packInstanceRowsByPass(part, this.data, rowsWritten, STATION_PART_ROW_FLOATS);
       }
     if (rowsWritten) this.g.q.writeBuffer(this.buffer, 0, this.data, 0, rowsWritten * STATION_PART_ROW_FLOATS);

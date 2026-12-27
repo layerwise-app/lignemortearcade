@@ -1,5 +1,7 @@
 import { Euler, Object3D, Vector3 } from 'three';
 import { getViewmodelFieldOfView, poseWeaponViewmodel } from '../core/weapon-viewmodel-pose';
+import { scoreLabelText } from '../core/arcade-perks-combo-scoring';
+import { formatNumber, t, tn, tx } from '../i18n';
 
 /** True for practice runs (training or first-service), which do not count towards bests. */
 export const isPracticeRun = (run: any): boolean => !!(run.options?.train || run.options?.firstService);
@@ -10,8 +12,7 @@ export const clampUnitArcadeScore = (value: number, min: number = 0, max: number
 export const setTextIfChanged = (node: any, text: any): void => {
   if (node.textContent !== String(text)) node.textContent = text;
 };
-export const SCORE_NUMBER_FORMAT = new Intl.NumberFormat('en-US');
-export const formatScoreNumber = (value: number): string => SCORE_NUMBER_FORMAT.format(value);
+export const formatScoreNumber = (value: number): string => formatNumber(value);
 export const setStyleProperty = (node: HTMLElement, property: string, value: any): void =>
   node.style.setProperty(property, value);
 export const buildIconSvg = (pathData: string): string =>
@@ -133,13 +134,13 @@ export function createPayoutElement(scoreEvent: any, side: number, fontSize: num
     '</b>' +
     (scoreEvent.multiplier > 1 ? '<i>×' + scoreEvent.multiplier + '</i>' : '') +
     '</div><strong>' +
-    scoreEvent.label +
+    scoreLabelText(scoreEvent.label) +
     '</strong>' +
     (extras.length
       ? '<div class="perks">' +
         extras
           .slice(0, 2)
-          .map((extra: any) => (extra.label === 'OVERDRIVE' ? scoreEvent.combo + ' streak' : extra.label))
+          .map((extra: any) => (extra.label === 'OVERDRIVE' ? t('{combo} streak', { combo: scoreEvent.combo }) : scoreLabelText(extra.label)))
           .join(' · ') +
         '</div>'
       : '');
@@ -168,21 +169,21 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
   hud.hidden = true;
   hud.innerHTML = `
     <div id="bank">
-      <div id="hi">${TROPHY_ICON_SVG} <span>Best</span> <b></b></div>
+      <div id="hi">${TROPHY_ICON_SVG} <span>${tx('best score so far', 'Best')}</span> <b></b></div>
       <div id="tally"><span></span><b>0</b></div>
       <div id="combo">
         <b id="boost"><small>×</small><span>1</span></b>
         <div id="chain">
-          <div class="counter"><b id="count"></b> combo <i id="until"></i></div>
+          <div class="counter"><b id="count"></b> ${tx('combo counter, after the number of kills', 'combo')} <i id="until"></i></div>
           <div id="fuse"><i></i></div>
           <div id="stations">${"<i></i>".repeat(8)}</div>
         </div>
       </div>
-      <div id="pot"><kbd>B</kbd> Bank <b></b></div>
+      <div id="pot"><kbd>B</kbd> ${tx('action, secure the bonus', 'Bank')} <b></b></div>
       <div id="banked"></div>
     </div>
     <div id="burst"></div>
-    <div id="record">${TROPHY_ICON_SVG} New high score</div>
+    <div id="record">${TROPHY_ICON_SVG} ${t('New high score')}</div>
     <div id="clear"><span></span><b></b><small></small></div>
     <div id="callout"></div>`;
   root.appendChild(hud);
@@ -212,6 +213,11 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
   let pulseAllPips = false;
   let pulseWasActive = false;
   let bannerIsPaid = false;
+  // Texts of the combo counter, prepared once: it is refreshed every frame.
+  const holdLabel = tx('combo timer is paused', 'HOLD');
+  const [secondsPrefix, secondsSuffix] = t('{seconds} s', { seconds: '\n' }).split('\n');
+  let shownUntilNextKey = -1;
+  let untilNext = '';
   const readBest = (): number => scores?.runBest?.() ?? scores?.best?.() ?? scores?.personalBest?.() ?? 0;
 
   function reset(): void {
@@ -241,13 +247,13 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
     if (scoreEvent.location === 'bank') {
       bannerIsPaid = true;
       bannerAt = time;
-      setTextIfChanged(elements.banked, scoreEvent.label + '  +' + formatScoreNumber(scoreEvent.points));
+      setTextIfChanged(elements.banked, scoreLabelText(scoreEvent.label) + '  +' + formatScoreNumber(scoreEvent.points));
       return;
     }
     if (scoreEvent.location === 'wave') {
       waveClearAt = time;
-      setTextIfChanged(elements.clear.firstElementChild, 'Wave ' + padTwoDigits(scoreEvent.wave));
-      setTextIfChanged(elements.clear.children[1], scoreEvent.label + '   +' + formatScoreNumber(scoreEvent.points));
+      setTextIfChanged(elements.clear.firstElementChild, t('Wave {wave}', { wave: padTwoDigits(scoreEvent.wave) }));
+      setTextIfChanged(elements.clear.children[1], scoreLabelText(scoreEvent.label) + '   +' + formatScoreNumber(scoreEvent.points));
       const supplies = { ...scoreEvent.refill, ...scoreEvent.additional };
       const supplyLines: string[] = [];
       for (const [supplyKey, supplyLabel] of [
@@ -255,9 +261,14 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
         ['shotgun', 'F12'],
         ['marksman', 'V9'],
         ['smg', 'R3'],
-        ['flares', 'flare'],
+        ['flares', ''],
       ]) {
-        if (supplies[supplyKey]) supplyLines.push('+' + supplies[supplyKey] + ' ' + supplyLabel);
+        if (supplies[supplyKey])
+          supplyLines.push(
+            supplyKey === 'flares'
+              ? tn('+{count} flare', '+{count} flares', supplies[supplyKey])
+              : '+' + supplies[supplyKey] + ' ' + supplyLabel,
+          );
       }
       setTextIfChanged(elements.clear.lastElementChild, supplyLines.join('   /   '));
       return;
@@ -271,13 +282,13 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
         elements.banked,
         (
           {
-            2: 'Double',
-            3: 'Triple',
-            4: 'Rampage',
-            5: 'Relentless',
-            6: 'On fire',
-            7: 'Unstoppable',
-            8: 'Maximum boost',
+            2: tx('combo multiplier reached', 'Double'),
+            3: tx('combo multiplier reached', 'Triple'),
+            4: tx('combo multiplier reached', 'Rampage'),
+            5: tx('combo multiplier reached', 'Relentless'),
+            6: tx('combo multiplier reached', 'On fire'),
+            7: tx('combo multiplier reached', 'Unstoppable'),
+            8: tx('combo multiplier reached', 'Maximum boost'),
           } as Record<number, string>
         )[scoreEvent.multiplier],
       );
@@ -300,8 +311,8 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
       setTextIfChanged(
         latest.node.querySelector('strong'),
         scoreEvent.label === 'HEADSHOT'
-          ? latest.count + ' HEADSHOTS'
-          : scoreEvent.label + ' · ' + latest.count + ' KILLS',
+          ? tn('{count} HEADSHOT', '{count} HEADSHOTS', latest.count)
+          : tn('{label} · {count} KILL', '{label} · {count} KILLS', latest.count, { label: scoreLabelText(scoreEvent.label) }),
       );
       return;
     }
@@ -413,7 +424,10 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
       activeScore = state.score;
       hud.hidden = false;
       if (practice) previousBest = shownBest = 0;
-      setTextIfChanged(elements.hi.querySelector('span'), practice ? 'Practice' : state.options.day ? 'Daily best' : 'Best');
+      setTextIfChanged(
+        elements.hi.querySelector('span'),
+        practice ? tx('unranked practice run', 'Practice') : state.options.day ? t('Daily best') : tx('best score so far', 'Best'),
+      );
       elements.hi.lastElementChild.hidden = practice;
       root.classList.add('scoring');
     }
@@ -434,14 +448,21 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
         bannerIsPaid = false;
         setTextIfChanged(
           elements.banked,
-          gameEvent.lost ? 'Bonus lost  ·  ' + formatScoreNumber(gameEvent.lost) : gameEvent.combo + ' combo lost',
+          gameEvent.lost
+            ? t('Bonus lost') + '  ·  ' + formatScoreNumber(gameEvent.lost)
+            : t('{combo} combo lost', { combo: gameEvent.combo }),
         );
       }
       if (gameEvent.type === 'wave' && gameEvent.wave > 1 && !state.line.last) {
         calloutAt = time;
         waveClearAt = -1e6;
         const isRush = gameEvent.wave % 3 === 0;
-        setTextIfChanged(elements.callout, (isRush ? 'Rush ' : 'Wave ') + padTwoDigits(gameEvent.wave));
+        setTextIfChanged(
+          elements.callout,
+          isRush
+            ? t('Rush {wave}', { wave: padTwoDigits(gameEvent.wave) })
+            : t('Wave {wave}', { wave: padTwoDigits(gameEvent.wave) }),
+        );
         elements.callout.classList.toggle('rush', isRush);
       }
     }
@@ -449,7 +470,7 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
     if (multiKill) {
       bannerAt = time;
       bannerIsPaid = false;
-      setTextIfChanged(elements.banked, multiKill.kills + '× flare kill');
+      setTextIfChanged(elements.banked, t('{count}× flare kill', { count: multiKill.kills }));
     }
     if (targetTotal !== score.total) {
       countFrom = targetTotal = score.total;
@@ -475,15 +496,19 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
       elements.combo.classList.toggle('critical', critical);
       setTextIfChanged(elements.boost.lastElementChild, score.multiplier);
       setTextIfChanged(elements.count, padTwoDigits(score.combo));
-      const untilNext = score.nextCombo
-        ? score.nextCombo - score.combo + ' TO ×' + (score.multiplier + 1)
-        : 'MAX';
+      const untilNextKey = score.nextCombo ? (score.nextCombo - score.combo) * 16 + score.multiplier : 0;
+      if (untilNextKey !== shownUntilNextKey) {
+        shownUntilNextKey = untilNextKey;
+        untilNext = score.nextCombo
+          ? t('{count} TO ×{multiplier}', { count: score.nextCombo - score.combo, multiplier: score.multiplier + 1 })
+          : tx('highest combo multiplier reached', 'MAX');
+      }
       setTextIfChanged(
         elements.until,
         onHold
-          ? 'HOLD'
+          ? holdLabel
           : critical && score.pot
-            ? (Math.ceil(score.remaining * 10) / 10).toFixed(1) + ' s'
+            ? secondsPrefix + (Math.ceil(score.remaining * 10) / 10).toFixed(1) + secondsSuffix
             : untilNext,
       );
       elements.fuse.firstElementChild.style.transform = 'scaleX(' + fuse + ')';

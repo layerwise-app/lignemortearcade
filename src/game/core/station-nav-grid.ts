@@ -1,6 +1,7 @@
 import { COLLIDER_GRID_CELL, COLLISION_EPSILON, DEFAULT_BODY_RADIUS, WALKABLE_MAX_STEP, WALK_GRID_CELL, addScaledPoint3, boxContainsPointXZ, floorHeightAt, prepareBoxCollider, pushCylinderOutOfBox, raycastBoxCollider } from './sim-math-box-colliders';
 import { MOVING_TRAIN_TRACK_X, TRAIN_COACH_HALF_WIDTH, TRAIN_COACH_INNER_HALF_WIDTH, TRAIN_DOOR_LEAF_TRAVEL, TRAIN_FLOOR_Y, TRAIN_STOP_Z } from './train-glass-station-fire';
 import { STATION_PLATFORM_EDGE_X } from './station-layout-collision';
+import { t } from '../i18n';
 
 interface NavPoint {
   x: number;
@@ -62,7 +63,7 @@ export class StationNavGrid {
   constructor(layout: any) {
     this.floors = layout.floors.map(prepareBoxCollider);
     this.boxes = (layout.boxes || []).map(prepareBoxCollider);
-    if (!this.floors.length) throw Error('Station needs at least one walkable floor');
+    if (!this.floors.length) throw Error(t('Station needs at least one walkable floor'));
     const shapes = this.floors.concat(this.boxes);
     this.minX = Math.floor(Math.min(...shapes.map((shape: any) => shape.x - shape.ex))) - 1;
     this.minZ = Math.floor(Math.min(...shapes.map((shape: any) => shape.z - shape.ez))) - 1;

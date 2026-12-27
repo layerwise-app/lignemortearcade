@@ -21,6 +21,7 @@ import { loadPackedTexture } from './packed-texture-loader-weapon-geometry';
 import { buildWoundTriangleBatches } from './infected-wound-patches';
 import { InfectedGazeRig, createLongHairRig, getLooseFibreGeometry } from './infected-gaze-hair-rig';
 import { createSeveredHeadBody } from './enemy-headgear-severed-skin';
+import { t } from '../i18n';
 
 /** The colour, normal and ORM textures of one material, in the shape MeshStandardMaterial takes. */
 interface InfectedTextureSet {
@@ -38,9 +39,9 @@ export const CHARACTER_MESH_SECTIONS: string[] = ['skin', ...Array(3).fill(['clo
 /** Parses a character `.bin` file into its three variants, each a list of five geometries (skin, cloth, anatomy, face, gear). */
 export function parseCharacterMeshFile(buffer: ArrayBuffer): BufferGeometry[][] {
   const view = new DataView(buffer);
-  if (view.getUint32(0) !== 1280127026) throw Error('Unsupported character mesh');
+  if (view.getUint32(0) !== 1280127026) throw Error(t('Unsupported character mesh'));
   const sectionCount = view.getUint32(4, true);
-  if (sectionCount !== CHARACTER_MESH_SECTIONS.length) throw Error('Missing character mesh sections');
+  if (sectionCount !== CHARACTER_MESH_SECTIONS.length) throw Error(t('Missing character mesh sections'));
   let offset = 8;
   const sections: BufferGeometry[] = [];
   for (let section = 0; section < sectionCount; section++) {
@@ -74,7 +75,7 @@ export function parseCharacterMeshFile(buffer: ArrayBuffer): BufferGeometry[][] 
     offset += indexCount * 2;
     sections.push(geometry);
   }
-  if (view.getUint32(offset) !== 1380401713) throw Error('Unknown character color stream');
+  if (view.getUint32(offset) !== 1380401713) throw Error(t('Unknown character color stream'));
   offset += 4;
   for (const geometry of sections.slice(1)) {
     const colors = new Float32Array(geometry.attributes.position.count * 3);
@@ -82,7 +83,7 @@ export function parseCharacterMeshFile(buffer: ArrayBuffer): BufferGeometry[][] 
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
   }
   const variants = [0, 1, 2].map((variant) => [sections[0], ...sections.slice(1 + variant * 4, 5 + variant * 4)]);
-  if (offset !== buffer.byteLength) throw Error('Incomplete character mesh');
+  if (offset !== buffer.byteLength) throw Error(t('Incomplete character mesh'));
   return variants;
 }
 
@@ -102,7 +103,7 @@ export function applyDistantCharacterIndices(characters: any[], buffer: ArrayBuf
         indexCount % 3 ||
         indexCount > (geometry.index as BufferAttribute).count
       )
-        throw Error('Mismatched distant character mesh');
+        throw Error(t('Mismatched distant character mesh'));
       const vertexRemap = new Uint16Array(buffer, offset + 12, usedVertexCount);
       offset += 12 + 2 * usedVertexCount;
       const farIndex = new Uint16Array(indexCount);
@@ -111,12 +112,12 @@ export function applyDistantCharacterIndices(characters: any[], buffer: ArrayBuf
       geometry.userData.farIndex = farIndex;
       offset += encodedSize + (encodedSize % 2);
     }
-  if (offset !== buffer.byteLength) throw Error('Incomplete distant character mesh');
+  if (offset !== buffer.byteLength) throw Error(t('Incomplete distant character mesh'));
 }
 
 export async function fetchDistantCharacterMesh(baseUrl: string): Promise<ArrayBuffer> {
   const [response] = await Promise.all([fetch(baseUrl + 'far.mesh'), MeshoptDecoder.ready]);
-  if (!response.ok) throw Error('Failed to load distant characters');
+  if (!response.ok) throw Error(t('Failed to load distant characters'));
   return response.arrayBuffer();
 }
 
@@ -150,7 +151,7 @@ export async function loadInfectedType(
   const url = baseUrl + type;
   const [variants, skin, cloth] = await Promise.all([
     fetch(url + '.bin').then(async (response) => {
-      if (!response.ok) throw Error('Failed to load infected ' + type);
+      if (!response.ok) throw Error(t('Failed to load infected {type}', { type }));
       return parseCharacterMeshFile(await response.arrayBuffer());
     }),
     loadInfectedTextureSet(url + '-skin', onTexture),

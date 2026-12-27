@@ -3,6 +3,7 @@ import powerFlameFieldShader from '../shaders/power-flame-field.wgsl?raw';
 import { fetchTransportBinary } from './station-transport-geometry-loader';
 import { SKELETON_JOINT_NAMES, collectCellsLitBySources } from '../core/skeleton-rest-train-wake-kick';
 import { MAX_TRAIN_GLASS_HOLES, TRAIN_COACH_LENGTH, TRAIN_DOOR_LEAF_TRAVEL, addTrainGlassHole, getTrainDoorRattleOffset } from '../core/train-glass-station-fire';
+import { t } from '../i18n';
 
 /** The probe volumes of incident light, recomputed on the GPU when power circuits or fires change. */
 export class LightProbeField {
@@ -58,7 +59,7 @@ export class LightProbeField {
       switchGroups.byteLength < (probeCount + 1) * 4 ||
       new Uint32Array(switchGroups)[probeCount] * 4 !== switchGroups.byteLength
     )
-      throw Error('Lighting volumes and groups have different dimensions');
+      throw Error(t('Lighting volumes and groups have different dimensions'));
     const storageBuffer = (label: string, data: ArrayBufferLike) =>
       gpu.createBuffer(label, GPUBufferUsage.STORAGE, new Uint8Array(data));
     const fireProbes = collectCellsLitBySources(new Uint32Array(switchGroups), probeCount, fires);

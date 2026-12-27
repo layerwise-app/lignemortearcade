@@ -1,4 +1,4 @@
-import { GpuSubmitBacklog, RENDER_QUALITY_TIERS, RenderScaleGovernor, isCoarseTouchDevice, selectQualityTierIndex } from './render-quality-governor';
+import { GpuSubmitBacklog, RenderScaleGovernor, isCoarseTouchDevice, selectQualityTierIndex } from './render-quality-governor';
 import { applyHdrDisplayPreference, chooseCanvasResolution, loadStoredPreferences, saveStoredPreferences, trackViewportSize } from './viewport-and-preferences';
 import { createStationAudioController } from './station-audio-controller';
 import { createGameSimulation } from '../core/game-simulation-step';
@@ -12,6 +12,7 @@ import { computeAimSlowdownGain } from './touch-controls-overlay';
 import { formatUtcDay } from '../core/daily-challenge-replay-codec';
 import { createDemoTapeReader } from '../core/demo-tape-reader';
 import { createStationFrameRenderer } from './station-frame-renderer';
+import { t } from '../i18n';
 
 // Top-level start-up of the game client: creates the simulation, audio, HUD, menus and input,
 // defines the state machine (loading / title / play / replay / pause / upgrade / ending / failed),
@@ -98,10 +99,11 @@ export const menuScreens = createMainMenuDeck(gameSettings, {
   testRumble: () => playerInput.testRumble(),
 });
 runRecordBooks.remote().then(() => menuScreens.update());
-export const MOUSE_LOCK_HELP_NOTICE = 'Arrows to look    /    Right-drag to aim    /    M   Retry mouse lock';
+export const MOUSE_LOCK_HELP_NOTICE =
+  t('Arrows to look') + '    /    ' + t('Right-drag to aim') + '    /    M   ' + t('Retry mouse lock');
 export let mouseLockHelpShown: boolean = false;
 export let soundGesturePending: boolean = false;
-export const SOUND_GESTURE_NOTICE = 'Click or press Enter for sound';
+export const SOUND_GESTURE_NOTICE = t('Click or press {key} for sound', { key: 'Enter' });
 
 /** Uses a trusted input event to unlock audio after the "press for sound" notice was shown. */
 export function handleSoundGesture(event: any): boolean {
@@ -196,23 +198,21 @@ export function failSession(error: any): void {
   menuScreens.show('failed', liveGame, String(error?.message || error));
 }
 
+/** The lighting tier as it reads in the render quality line, in the order of RENDER_QUALITY_TIERS. */
+const LIGHTING_TIER_LABELS = [t('Performance lighting'), t('Low lighting'), t('Balanced lighting'), t('Cinematic lighting')];
+
 /** One-line description of the current render quality for the settings menu. */
 export function describeRenderQuality(): string {
-  if (!stationRenderer?.size) return 'Starting WebGPU…';
+  if (!stationRenderer?.size) return t('Starting WebGPU…');
   const { width, height, outWidth, outHeight } = stationRenderer.size;
-  const lightingName = RENDER_QUALITY_TIERS[stationRenderer.size.lighting].name;
   return (
-    width +
-    ' × ' +
-    height +
-    ' rendered   /   ' +
-    outWidth +
-    ' × ' +
-    outHeight +
-    ' output   /   ' +
-    lightingName +
-    ' lighting   /   ' +
-    (gameSettings.hdr ? 'HDR active' : gameSettings.display === 'extended' ? 'SDR fallback' : 'SDR')
+    t('{width} × {height} rendered', { width, height }) +
+    '   /   ' +
+    t('{width} × {height} output', { width: outWidth, height: outHeight }) +
+    '   /   ' +
+    LIGHTING_TIER_LABELS[stationRenderer.size.lighting] +
+    '   /   ' +
+    (gameSettings.hdr ? t('HDR active') : gameSettings.display === 'extended' ? t('SDR fallback') : 'SDR')
   );
 }
 

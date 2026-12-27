@@ -1,5 +1,6 @@
 import { isRemappablePadShape } from './gamepad-remap-capture';
 import { PAD_BUTTON_LABELS, detectPadLayout } from './gamepad-input-controller';
+import { t, tx } from '../i18n';
 
 export const padSetupElementById = (id: string): any => document.getElementById(id);
 
@@ -8,26 +9,26 @@ export const padSetupElementById = (id: string): any => document.getElementById(
  * The second entry is looked up in the button glyphs of the layout and shown as is when absent.
  */
 export const PAD_SETUP_STEPS: string[][] = [
-  ["Left stick", "Push right", "Move sideways"],
-  ["Left stick", "Push down", "Move forward and back"],
-  ["Right stick", "Push right", "Turn"],
-  ["Right stick", "Push down", "Look up and down"],
-  ["Lower face button", "a", "Jump  /  Confirm"],
-  ["Right face button", "b", "Crouch  /  Back"],
-  ["Left face button", "x", "Reload  /  Use"],
-  ["Upper face button", "y", "Previous weapon"],
-  ["Left shoulder", "lb", "Throw flare  /  Previous tab"],
-  ["Right shoulder", "rb", "Bank bonus  /  Next tab"],
-  ["Left trigger", "lt", "Aim down sights"],
-  ["Right trigger", "rt", "Fire"],
-  ["Left menu button", "view", "Toggle HUD  /  Controls"],
-  ["Right menu button", "start", "Pause  /  Resume"],
-  ["Click left stick", "ls", "Sprint"],
-  ["Click right stick", "rs", "Melee"],
-  ["D-pad", "Up", "Overdrive"],
-  ["D-pad", "Down", "Weapon roulette"],
-  ["D-pad", "Left", "Flashlight"],
-  ["D-pad", "Right", "Next weapon"],
+  [t('Left stick'), t('Push right'), t('Move sideways')],
+  [t('Left stick'), t('Push down'), t('Move forward and back')],
+  [t('Right stick'), t('Push right'), tx('player movement', 'Turn')],
+  [t('Right stick'), t('Push down'), t('Look up and down')],
+  [t('Lower face button'), "a", t('Jump  /  Confirm')],
+  [t('Right face button'), "b", t('Crouch  /  Back')],
+  [t('Left face button'), "x", t('Reload  /  Use')],
+  [t('Upper face button'), "y", t('Previous weapon')],
+  [t('Left shoulder'), "lb", t('Throw flare  /  Previous tab')],
+  [t('Right shoulder'), "rb", t('Bank bonus  /  Next tab')],
+  [t('Left trigger'), "lt", t('Aim down sights')],
+  [t('Right trigger'), "rt", tx('weapon action', 'Fire')],
+  [t('Left menu button'), "view", t('Toggle HUD  /  Controls')],
+  [t('Right menu button'), "start", t('Pause  /  Resume')],
+  [t('Click left stick'), "ls", t('Sprint')],
+  [t('Click right stick'), "rs", t('Melee')],
+  [t('D-pad'), tx('D-pad direction', 'Up'), t('Overdrive')],
+  [t('D-pad'), tx('D-pad direction', 'Down'), t('Weapon roulette')],
+  [t('D-pad'), tx('D-pad direction', 'Left'), t('Flashlight')],
+  [t('D-pad'), tx('D-pad direction', 'Right'), t('Next weapon')],
 ];
 
 /**
@@ -44,8 +45,8 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
   dialog.setAttribute('aria-labelledby', 'padTarget');
   dialog.setAttribute('aria-describedby', 'padInstruction');
   dialog.innerHTML = `
-    <header><b>Controller setup</b><span id="padStep"></span></header>
-    <progress value="0" max="20" aria-label="Controls assigned"></progress>
+    <header><b>${t('Controller setup')}</b><span id="padStep"></span></header>
+    <progress value="0" max="20" aria-label="${t('Controls assigned')}"></progress>
     <div class="map-body">
       <div class="map-copy" aria-live="polite">
         <h3 id="padTarget"></h3><strong id="padAction"></strong>
@@ -54,10 +55,10 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
       <div class="map-example" aria-hidden="true"></div>
     </div>
     <div class="map-actions">
-      <button id="cancelPad">Cancel</button>
-      <button id="undoPad">Back one</button>
-      <button id="skipPad">Skip</button>
-      <button id="savePad">Save layout</button>
+      <button id="cancelPad">${t('Cancel')}</button>
+      <button id="undoPad">${t('Back one')}</button>
+      <button id="skipPad">${t('Skip')}</button>
+      <button id="savePad">${t('Save layout')}</button>
     </div>
     <p id="padExit"></p>`;
   padSetupElementById('deck').appendChild(dialog);
@@ -88,7 +89,7 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
         ...availablePads.map((pad: any) => {
           const option = document.createElement('option');
           option.value = String(pad.index);
-          option.textContent = 'P' + (pad.index + 1) + ' · ' + (pad.id || 'Gamepad').slice(0, 46);
+          option.textContent = t('P{player} · {name}', { player: pad.index + 1, name: (pad.id || t('Gamepad')).slice(0, 46) });
           return option;
         }),
       );
@@ -109,16 +110,16 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
       availablePads[0];
     if (selectedPad) deviceSelect.value = String(selectedPad.index);
     mapButton.disabled = !selectedPad || !isRemappablePadShape(selectedPad);
-    mapButton.textContent = selectedPad?.mapped ? 'Remap' : 'Set up';
+    mapButton.textContent = selectedPad?.mapped ? t('Remap') : t('Set up');
     resetButton.hidden = !selectedPad?.mapped;
     return selectedPad
       ? mapButton.disabled
-        ? 'This game needs a controller with two analog sticks, face buttons, shoulders, triggers and a D-pad.'
+        ? t('This game needs a controller with two analog sticks, face buttons, shoulders, triggers and a D-pad.')
         : message ||
           (connected && selectedPad.index !== activeIndex
-            ? 'Set up the selected gamepad. The diagram shows the active controller.'
+            ? t('Set up the selected gamepad. The diagram shows the active controller.')
             : connected && selectedPad.mapped
-              ? 'Custom layout in use. Test inputs to check each assignment or restore the browser layout.'
+              ? t('Custom layout in use. Test inputs to check each assignment or restore the browser layout.')
               : '')
       : '';
   }
@@ -153,36 +154,37 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
     padSetupElementById('demopadLT').textContent = highlightCode === 6 ? '100%' : '0%';
     padSetupElementById('demopadRT').textContent = highlightCode === 7 ? '100%' : '0%';
     padSetupElementById('padStep').textContent = done
-      ? 'Complete'
+      ? tx('controller setup status', 'Complete')
       : lost
-        ? 'Interrupted'
+        ? tx('controller setup status', 'Interrupted')
         : String(stepIndex + 1).padStart(2, '0') + ' / 20';
-    padSetupElementById('padTarget').textContent = lost ? 'Connection lost' : done ? 'Ready to play' : stepInfo[0];
+    padSetupElementById('padTarget').textContent = lost ? t('Connection lost') : done ? t('Ready to play') : stepInfo[0];
     const actionText = done
-      ? glyphs.a + '  Save    /    ' + glyphs.b + '  Cancel'
+      ? t('{confirm}  Save    /    {back}  Cancel', { confirm: glyphs.a, back: glyphs.b })
       : lost
-        ? 'Setup stopped'
+        ? t('Setup stopped')
         : (glyphs[stepInfo[1]] || stepInfo[1]) + '   ·   ' + stepInfo[2];
     padSetupElementById('padAction').textContent = actionText;
     const instructions: Record<string, string> = {
-      neutral: 'Let go of both sticks, triggers and buttons.',
+      neutral: t('Let go of both sticks, triggers and buttons.'),
       ready:
         stepIndex < 4
-          ? 'Move this stick all the way in the direction shown.'
+          ? t('Move this stick all the way in the direction shown.')
           : stepIndex === 10 || stepIndex === 11
-            ? 'Pull the trigger all the way in.'
-            : 'Press the highlighted control or your preferred button for this action.',
-      release: 'Got it. Release to continue.',
-      duplicate: 'Already assigned. Release and try another control, or go back one step.',
+            ? t('Pull the trigger all the way in.')
+            : optional
+              ? t('Press the highlighted control or your preferred button for this action. Press {button} to skip.', { button: glyphs.b })
+              : t('Press the highlighted control or your preferred button for this action.'),
+      release: t('Got it. Release to continue.'),
+      duplicate: t('Already assigned. Release and try another control, or go back one step.'),
       done: step.skipped?.includes(14)
-        ? 'Save this layout, then choose Auto sprint to run without a stick click.'
-        : 'Save this layout for matching controllers in this browser.',
-      lost: 'Reconnect and start again. Your previous layout is unchanged.',
+        ? t('Save this layout, then choose Auto sprint to run without a stick click.')
+        : t('Save this layout for matching controllers in this browser.'),
+      lost: t('Reconnect and start again. Your previous layout is unchanged.'),
     };
-    padSetupElementById('padInstruction').textContent =
-      instructions[phase] + (optional && phase === 'ready' ? ' Press ' + glyphs.b + ' to skip.' : '');
+    padSetupElementById('padInstruction').textContent = instructions[phase];
     saveButton.hidden = !done;
-    cancelButton.textContent = lost ? 'Close' : 'Cancel';
+    cancelButton.textContent = lost ? t('Close') : t('Cancel');
     undoButton.hidden = lost;
     undoButton.disabled = !stepIndex && phase !== 'release';
     skipButton.hidden = !optional || lost;
@@ -190,8 +192,8 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
     padSetupElementById('padExit').textContent = lost
       ? ''
       : selectedPad?.standard || selectedPad?.mapped
-        ? 'Hold ' + glyphs.start + ' to cancel, or press Esc.'
-        : 'Press Esc to cancel.';
+        ? t('Hold {button} to cancel, or press {key}.', { button: glyphs.start, key: 'Esc' })
+        : t('Press {key} to cancel.', { key: 'Esc' });
     if (done) saveButton.focus({ preventScroll: true });
     else if (lost) cancelButton.focus({ preventScroll: true });
     else if ((document.activeElement as any)?.hidden || (document.activeElement as any)?.disabled)
@@ -205,8 +207,8 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
         if (!saved) return;
         message =
           saved === 'session'
-            ? 'Layout active for this session. Browser storage is unavailable.'
-            : 'Layout saved. Choose Test inputs to check your controls.';
+            ? t('Layout active for this session. Browser storage is unavailable.')
+            : t('Layout saved. Choose Test inputs to check your controls.');
       } else maps.cancel();
       dialog.close();
       host.rearm();
@@ -241,7 +243,7 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
     const result = maps.reset(selectedPad.index);
     if (result) {
       host.rearm();
-      message = result === 'session' ? 'Layout reset for this session.' : 'Custom layout removed.';
+      message = result === 'session' ? t('Layout reset for this session.') : t('Custom layout removed.');
       host.redrawPad();
       mapButton.focus();
     }
@@ -341,10 +343,10 @@ export function createGamepadSettingsPanel(preferences: any, host: any) {
     <div class="pad-heading"><h3 id="padStatus" role="status"></h3><span id="padProfile"></span></div>
     <div class="pad-preview">${PAD_DIAGRAM_HTML}</div>
     <p id="padHelp" role="status"></p>
-    <select id="mapDevice" aria-label="Controller to set up" hidden></select>
+    <select id="mapDevice" aria-label="${t('Controller to set up')}" hidden></select>
     <div class="pad-tools">
-      <button id="testPad">Test inputs</button><button id="testRumble">Test vibration</button>
-      <button id="mapPad">Set up</button><button id="resetPad" hidden>Reset layout</button>
+      <button id="testPad">${t('Test inputs')}</button><button id="testRumble">${t('Test vibration')}</button>
+      <button id="mapPad">${t('Set up')}</button><button id="resetPad" hidden>${t('Reset layout')}</button>
     </div>`;
   padMonitorElementById('list').after(monitor);
   const codeElements: any[] = [...monitor.querySelectorAll('[data-code]')];
@@ -420,21 +422,23 @@ export function createGamepadSettingsPanel(preferences: any, host: any) {
     const layoutName = PAD_LAYOUT_NAMES[layout];
     const connected = isConnected();
     const connectHints: Record<string, string> = {
-      idle: "Press a controller button",
-      ready: "Press a button to play",
-      active: "Controller settings",
-      blocked: "Open the game in a browser tab",
-      unavailable: "Gamepad API unavailable",
-      unsupported: "Set up your controller",
+      idle: t('Press a controller button'),
+      ready: t('Press a button to play'),
+      active: t('Controller settings'),
+      blocked: t('Open the game in a browser tab'),
+      unavailable: t('Gamepad API unavailable'),
+      unsupported: t('Set up your controller'),
     };
     connectButton.dataset.state = state;
     setTextIfChangedGamepadSettings(
       connectLabel,
       connected
-        ? layoutName + ' · ' + (state === 'active' ? 'Active' : 'Connected')
+        ? state === 'active'
+          ? t('{controller} · Active', { controller: layoutName })
+          : t('{controller} · Connected', { controller: layoutName })
         : disconnected
-          ? 'Controller disconnected'
-          : 'Gamepad',
+          ? t('Controller disconnected')
+          : t('Gamepad'),
     );
     setTextIfChangedGamepadSettings(connectHint, connectHints[state]);
     if (!visible) return;
@@ -445,49 +449,49 @@ export function createGamepadSettingsPanel(preferences: any, host: any) {
     }
     for (const ring of deadzoneRings) ring.setAttribute('r', String(31 * preferences.deadzone));
     const headings: Record<string, string> = {
-      idle: disconnected ? "Controller disconnected" : "Connect a controller",
-      ready: "Controller connected",
-      active: "Controller active",
-      blocked: "Controller access blocked",
-      unavailable: "Controller unavailable",
-      unsupported: "Setup required",
+      idle: disconnected ? t('Controller disconnected') : t('Connect a controller'),
+      ready: t('Controller connected'),
+      active: t('Controller active'),
+      blocked: t('Controller access blocked'),
+      unavailable: t('Controller unavailable'),
+      unsupported: t('Setup required'),
     };
     setTextIfChangedGamepadSettings(padMonitorElementById('padStatus'), headings[state]);
     setTextIfChangedGamepadSettings(
       padMonitorElementById('padProfile'),
-      connected ? (count > 1 ? 'P' + (status.index + 1) + ' · ' : '') + layoutName : '',
+      connected ? (count > 1 ? t('P{player} · {name}', { player: status.index + 1, name: layoutName }) : layoutName) : '',
     );
     const helpTexts: Record<string, string> = {
-      idle: "Connect via USB or Bluetooth. Focus this window, then press and release a controller button.",
+      idle: t('Connect via USB or Bluetooth. Focus this window, then press and release a controller button.'),
       ready:
-        "Press a button to switch to the controller. The rings show how much stick movement is ignored.",
+        t('Press a button to switch to the controller. The rings show how much stick movement is ignored.'),
       active:
-        "The inner rings show the dead zone. Use Test inputs to check the controls without moving through menus.",
+        t('The inner rings show the dead zone. Use Test inputs to check the controls without moving through menus.'),
       unsupported:
-        "Your browser did not map this controller. Choose Set up to assign the sticks and buttons.",
+        t('Your browser did not map this controller. Choose Set up to assign the sticks and buttons.'),
       blocked:
-        "Open the game directly in a browser tab and allow gamepad access. You can still play with the keyboard.",
+        t('Open the game directly in a browser tab and allow gamepad access. You can still play with the keyboard.'),
       unavailable:
-        "Open the game in a recent desktop browser using HTTPS or localhost. Keyboard and mouse are still available.",
+        t('Open the game in a recent desktop browser using HTTPS or localhost. Keyboard and mouse are still available.'),
     };
     const rumbleButton = padMonitorElementById('testRumble');
     rumbleButton.disabled = !connected || !status.rumble || !preferences.rumble;
     rumbleButton.title = connected
       ? status.rumble
         ? preferences.rumble
-          ? 'Send one short pulse'
-          : 'Enable vibration first'
-        : 'Vibration unavailable on this device'
-      : 'Connect a controller';
+          ? t('Send one short pulse')
+          : t('Enable vibration first')
+        : t('Vibration unavailable on this device')
+      : t('Connect a controller');
     padMonitorElementById('testPad').disabled = !connected;
     padMonitorElementById('mapPad').disabled = !connected && state !== 'unsupported';
     const setupMessage = setup.sync(status.index, connected);
     setTextIfChangedGamepadSettings(
       padMonitorElementById('padHelp'),
       testing
-        ? 'Press ' + PAD_BUTTON_LABELS[layout].start + ' or Escape to return.'
+        ? t('Press {button} or Escape to return.', { button: PAD_BUTTON_LABELS[layout].start })
         : connected && preferences.rumble && !status.rumble
-          ? 'Vibration is unavailable on this device. Use Test inputs to check the sticks and buttons.'
+          ? t('Vibration is unavailable on this device. Use Test inputs to check the sticks and buttons.')
           : setupMessage || helpTexts[state],
     );
     if (!connected) sample(PAD_REST_SAMPLE);
@@ -517,7 +521,7 @@ export function createGamepadSettingsPanel(preferences: any, host: any) {
       testing = on;
       if (on) setup.clearMessage();
       padMonitorElementById('testPad').setAttribute('aria-pressed', String(on));
-      padMonitorElementById('testPad').textContent = on ? 'End test' : 'Test inputs';
+      padMonitorElementById('testPad').textContent = on ? t('End test') : t('Test inputs');
       redraw();
     }
   }
@@ -532,7 +536,7 @@ export function createGamepadSettingsPanel(preferences: any, host: any) {
     if (testGeneration === generation && visible)
       setTextIfChangedGamepadSettings(
         padMonitorElementById('padHelp'),
-        sent ? 'Vibration test sent.' : 'The browser could not vibrate this controller.',
+        sent ? t('Vibration test sent.') : t('The browser could not vibrate this controller.'),
       );
   };
   redraw();

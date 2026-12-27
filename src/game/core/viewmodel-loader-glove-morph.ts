@@ -8,6 +8,7 @@ import {
 } from 'three';
 import type { BufferGeometry, Mesh, Object3D, Texture } from 'three';
 import { WEAPON_ASSET_URL, attachWeaponShadowIndices, buildWeaponPartGroups, cloneDynamicWeaponGeometry, loadPackedTexture, parseWeaponGeometryHeader } from './packed-texture-loader-weapon-geometry';
+import { t } from '../i18n';
 
 /** Called for every viewmodel texture once it is decoded; the flag is true for colour (sRGB) maps. */
 export type ViewmodelTextureCallback = (texture: Texture, isColor: boolean) => void;
@@ -52,7 +53,7 @@ export async function loadViewmodelGeometryFile(geometryFile: string, shadowFile
     .then((response) => (response.ok ? response.arrayBuffer() : null))
     .catch(() => null);
   const geometryResponse = await fetch(WEAPON_ASSET_URL + geometryFile);
-  if (!geometryResponse.ok) throw Error('Could not load viewmodel geometry');
+  if (!geometryResponse.ok) throw Error(t('Could not load viewmodel geometry'));
   const geometryData = await geometryResponse.arrayBuffer();
   const { meta } = parseWeaponGeometryHeader(geometryData);
   const zoneMaterials: Record<string, MeshStandardMaterial> = {};
@@ -200,7 +201,7 @@ export function createGlovePartMorph(partMesh: Mesh, targetShape: Object3D, isSh
   const targetAttributes: any = (targetShape.children[0] as Mesh).geometry.attributes;
   const { origin, pivot, quaternion, rot, inv, pose } = getGlovePartGripTransform(isShellGrip, part);
   const vertexCount: number = baseAttributes.position.count;
-  if (vertexCount !== targetAttributes.position.count) throw Error('Glove target mismatch ' + part);
+  if (vertexCount !== targetAttributes.position.count) throw Error(t('Glove target mismatch {part}', { part }));
   const morphGeometry: BufferGeometry = cloneDynamicWeaponGeometry(baseGeometry, 0);
   morphGeometry.boundingSphere!.center.sub(origin);
   const scratch = new Vector3();

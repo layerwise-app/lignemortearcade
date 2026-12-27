@@ -1,5 +1,6 @@
 import { DampedSpring, GAIT_RUN_SPEED, GAIT_WALK_SPEED, PlayerGaitCycle } from './player-gait-cycle';
 import { clampSim, clonePoint3, dampToward, smoothstepUnit, viewDirectionFromAngles, wrapAngleSim } from './sim-math-box-colliders';
+import { t } from '../i18n';
 
 export const PLAYER_COLLISION_RADIUS = 0.286;
 export const PLAYER_EYE_HEIGHT = 1.6;
@@ -73,7 +74,7 @@ export class PlayerController {
     { x: x, z: z, yaw: yaw = 0, pitch: pitch = 0 }: { x: number; z: number; yaw?: number; pitch?: number },
   ): void {
     const floor = nav.ground(x, z);
-    if (!Number.isFinite(floor)) throw new RangeError(`No floor at (${x}, ${z})`);
+    if (!Number.isFinite(floor)) throw new RangeError(t('No floor at ({x}, {z})', { x, z }));
     this.x = x;
     this.y = floor;
     this.z = z;

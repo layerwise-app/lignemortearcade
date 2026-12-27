@@ -1,4 +1,5 @@
 import { MeshoptDecoder } from 'meshoptimizer';
+import { t } from '../i18n';
 
 /** High bit of a ray-tree node's fourth word: the node is a leaf. */
 export const RAY_TREE_LEAF_FLAG = 2147483648;
@@ -10,7 +11,7 @@ export const RAY_TREE_LEAF_FLAG = 2147483648;
  * triangle references per leaf.
  */
 export function expandStationRayTree(packed: Uint8Array, vertexBytes: Uint8Array, indices: Uint32Array): Uint32Array {
-  if (packed.length < 15) throw Error('Missing ray geometry');
+  if (packed.length < 15) throw Error(t('Missing ray geometry'));
   const header = new Uint32Array(packed.buffer, packed.byteOffset, 3);
   const nodeCount = header[1];
   const triangleCount = header[2];
@@ -22,7 +23,7 @@ export function expandStationRayTree(packed: Uint8Array, vertexBytes: Uint8Array
     nodeCount > 2 * triangleCount ||
     packed.length < nodeCount + 12 + triangleCount
   )
-    throw Error('Invalid ray geometry');
+    throw Error(t('Invalid ray geometry'));
   const recordCount = nodeCount + ((nodeCount + 1) >> 1);
   const tree = new Uint32Array(recordCount * 4);
   const positions = new Float32Array(vertexBytes.buffer, vertexBytes.byteOffset, vertexBytes.byteLength / 4);
@@ -39,7 +40,7 @@ export function expandStationRayTree(packed: Uint8Array, vertexBytes: Uint8Array
       const rightChild = leftLink >= RAY_TREE_LEAF_FLAG ? node + 2 : leftLink;
       const rightOffset = rightChild * 4;
       const rightLink = tree[rightOffset + 3];
-      if (rightChild <= node + 1 || rightChild >= nodeCount) throw Error('Invalid ray branch');
+      if (rightChild <= node + 1 || rightChild >= nodeCount) throw Error(t('Invalid ray branch'));
       for (let axis = 0; axis < 3; axis++) {
         const leftBounds = tree[leftOffset + axis];
         const rightBounds = tree[rightOffset + axis];
@@ -49,7 +50,7 @@ export function expandStationRayTree(packed: Uint8Array, vertexBytes: Uint8Array
       tree[offset + 3] = rightLink >= RAY_TREE_LEAF_FLAG ? rightChild + 1 : rightLink;
       continue;
     }
-    if (leafSize > 4) throw Error('Invalid ray leaf');
+    if (leafSize > 4) throw Error(t('Invalid ray leaf'));
     let minX = Infinity;
     let minY = Infinity;
     let minZ = Infinity;
@@ -69,7 +70,7 @@ export function expandStationRayTree(packed: Uint8Array, vertexBytes: Uint8Array
         }
       }
       triangle += (delta >>> 1) ^ -(delta & 1);
-      if (triangle < 0 || triangle >= triangleCount) throw Error('Triangle out of range');
+      if (triangle < 0 || triangle >= triangleCount) throw Error(t('Triangle out of range'));
       const firstIndex = triangle * 3;
       tree[leafOffset + slot] = firstIndex + 1;
       for (let corner = firstIndex; corner < firstIndex + 3; corner++) {
@@ -90,7 +91,7 @@ export function expandStationRayTree(packed: Uint8Array, vertexBytes: Uint8Array
     tree[offset + 2] = (Math.floor(minZ * 256 + 32768) - 1) | ((Math.ceil(maxZ * 256 + 32768) + 1) << 16);
   }
   if (cursor !== packed.length || nextLeafRecord !== recordCount || trianglesSeen !== triangleCount || tree[3] !== nodeCount)
-    throw Error('Incomplete ray geometry');
+    throw Error(t('Incomplete ray geometry'));
   return tree;
 }
 
@@ -101,7 +102,7 @@ export const fixed14ToFloat = (fixed: number): number => (fixed === -2147483648 
 export function convertFixed14StationVertices(bytes: Uint8Array, layout: any, surface: boolean = false): void {
   if (layout.coordinates !== 'fixed14') return;
   const stride = surface ? layout.surfaceStride : layout.stride;
-  if (bytes.byteLength !== layout.vertices * stride) throw Error('Station vertex layout mismatch');
+  if (bytes.byteLength !== layout.vertices * stride) throw Error(t('Station vertex layout mismatch'));
   const fixedWords = new Int32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
   const floatWords = new Float32Array(bytes.buffer, bytes.byteOffset, fixedWords.length);
   if (surface && stride === 20)
@@ -120,7 +121,7 @@ export function convertFixed14StationVertices(bytes: Uint8Array, layout: any, su
         floatWords[word + 5] = fixed14ToFloat(fixedWords[word + 5]);
       }
     }
-  } else throw Error('Station vertex layout mismatch');
+  } else throw Error(t('Station vertex layout mismatch'));
 }
 
 /** Decodes the meshopt-compressed station mesh, and its surface stream and ray tree when given. */

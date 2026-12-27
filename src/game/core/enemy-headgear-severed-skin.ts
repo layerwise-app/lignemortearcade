@@ -1,6 +1,7 @@
 import { Bone, BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { TUMBLING_UP_AXIS, TumblingHullBody, extractSeveredHeadHull, scaleShamblerHeadHull, severedHeadHullCache, tumblingFloorProbeOrigin, tumblingInverseRotation, tumblingTorqueAxis, tumblingTravelDirection } from './platform-small-props-tumbling-body';
 import { ENEMY_JOINT_REST_POSITIONS, SKELETON_JOINT_NAMES } from './skeleton-rest-train-wake-kick';
+import { t } from '../i18n';
 
 /** Helmet or hat: rides the head bone until a head shot knocks it loose, then tumbles as a rigid body. */
 export class EnemyHeadgear extends TumblingHullBody {
@@ -298,7 +299,7 @@ export function splitSkinAlongSever(geometry: BufferGeometry, cut: SeverRegion):
   severed.userData.separated = true;
   severed.setIndex(new BufferAttribute(splitTriangles(geometry.index!.array, edges), 1));
   if (geometry.userData.farIndex) severed.userData.farIndex = splitTriangles(geometry.userData.farIndex, farEdges);
-  if (vertexCount + cutVertices.length * 2 >= 65536) throw Error('Severed skin exceeds index range');
+  if (vertexCount + cutVertices.length * 2 >= 65536) throw Error(t('Severed skin exceeds index range'));
   for (const [name, attribute] of Object.entries(geometry.attributes) as [string, any][]) {
     const source = attribute.array;
     const itemSize = attribute.itemSize;

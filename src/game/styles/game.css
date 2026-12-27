@@ -5244,3 +5244,35 @@ body[data-input="touch"] #padConnect {
     font-size: 18px;
   }
 }
+
+/*
+ * Chinese. The three game fonts are Latin only, so Chinese text uses the
+ * system's Chinese font. Headings are set in Anton at regular weight, which
+ * would pick a thin Chinese face: this alias answers any weight with the
+ * system's bold Chinese face so headings and callouts keep their punch.
+ */
+@font-face {
+  font-family: "Ligne Morte CJK Display";
+  src:
+    local("PingFangSC-Semibold"), local("PingFang SC Semibold"),
+    local("MicrosoftYaHei-Bold"), local("Microsoft YaHei Bold"),
+    local("NotoSansCJKsc-Bold"), local("Noto Sans CJK SC Bold"),
+    local("NotoSansSC-Bold"), local("Noto Sans SC Bold"),
+    local("SourceHanSansSC-Bold"), local("Source Han Sans SC Bold");
+  font-weight: 100 900;
+  unicode-range: U+2E80-2FDF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+:root[lang|="zh"] {
+  --mono: "IBM Plex Mono", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", ui-monospace, Menlo, monospace;
+  --face: "Barlow Condensed", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Arial Narrow", sans-serif;
+  --head: "Anton", "Ligne Morte CJK Display", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Impact, sans-serif;
+}
+
+/* Translated control names can run longer than the English ones: when one
+   has to wrap, split it evenly so no single word or character is orphaned. */
+#list.controls section > div {
+  text-wrap: balance;
+}
+#notice {
+  text-wrap: balance;
+}

@@ -1,4 +1,5 @@
 import { matchBlackoutScheduleToFixtures } from './train-glass-station-fire';
+import { t } from '../i18n';
 
 interface Point3 {
   x: number;
@@ -41,7 +42,7 @@ export class BrokenStationLights {
 
   constructor(station: any) {
     this.list = station.fixtures || [];
-    if (this.list.length > MAX_BROKEN_LIGHTS) throw Error('Increase the broken-light uniform capacity');
+    if (this.list.length > MAX_BROKEN_LIGHTS) throw Error(t('Increase the broken-light uniform capacity'));
     this.down = new Uint8Array(station.lights.length);
     this.tubes = this.list.filter((fixture) => fixture.kind === 'tube');
     this.breakers = matchBlackoutScheduleToFixtures(this.tubes);
