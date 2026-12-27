@@ -5276,3 +5276,17 @@ body[data-input="touch"] #padConnect {
 #notice {
   text-wrap: balance;
 }
+
+/* The opened list of a setting: black, like the menu behind it, instead of
+   the browser's grey. */
+select {
+  color-scheme: dark;
+}
+select option,
+select optgroup {
+  background-color: #000;
+  color: var(--white);
+}
+select option:checked {
+  color: var(--gold);
+}

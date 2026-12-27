@@ -64,8 +64,10 @@ export function trackViewportSize(onResize: () => void, win: any = window): View
   function blockBrowserGesture(event: any): void {
     if (event.cancelable && !event.target.closest?.('#deck, #replayBar')) event.preventDefault();
   }
-  for (const type of ['touchmove', 'gesturestart', 'gesturechange', 'contextmenu'])
+  for (const type of ['touchmove', 'gesturestart', 'gesturechange'])
     doc.addEventListener(type, blockBrowserGesture, { passive: false, capture: true });
+  // The browser's right-click menu never opens over the game, menus included.
+  doc.addEventListener('contextmenu', (event: Event) => event.preventDefault(), { capture: true });
   return size;
 }
 

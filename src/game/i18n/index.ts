@@ -35,12 +35,23 @@ const PREFERENCES_STORAGE_KEY = 'ligne-morte.preferences.1';
 const isLocale = (value: unknown): value is Locale =>
   value === 'en' || value === 'es' || value === 'fr' || value === 'zh';
 
-/** The supported language that best matches the browser's language list. */
+/**
+ * The supported language that best matches the browser.
+ *
+ * Browsers on a non-English system often still list English first (an English
+ * browser build, or a default list nobody edited), and English is what the game
+ * falls back to anyway. So a translated language found anywhere in the browser's
+ * language list, or as the browser's own display language, wins over English.
+ */
 export function detectBrowserLocale(): Locale {
   if (typeof navigator == 'undefined') return 'en';
-  for (const tag of navigator.languages?.length ? navigator.languages : [navigator.language]) {
-    const language = String(tag || '').toLowerCase().split('-')[0];
-    if (isLocale(language)) return language;
+  const tags: unknown[] = [...(navigator.languages ?? []), navigator.language];
+  try {
+    tags.push(new Intl.DateTimeFormat().resolvedOptions().locale);
+  } catch {}
+  for (const tag of tags) {
+    const language = String(tag || '').toLowerCase().split(/[-_]/)[0];
+    if (language !== 'en' && isLocale(language)) return language;
   }
   return 'en';
 }
