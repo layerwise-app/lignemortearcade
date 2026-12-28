@@ -357,6 +357,7 @@ export const zh: Dictionary = {
   'Difficulty': '难度',
   'Controls': '操作',
   'Settings': '设置',
+  'Powered by Layerwise': '由 Layerwise 提供支持',
   'Gamepad settings and setup': '手柄设置与配置',
   'menu button::Back': '返回',
   'settings tab::Game': '游戏',

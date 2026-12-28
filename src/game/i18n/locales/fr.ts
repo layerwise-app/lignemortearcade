@@ -426,6 +426,7 @@ export const fr: Dictionary = {
   Difficulty: 'Difficulté',
   Controls: 'Commandes',
   Settings: 'Paramètres',
+  'Powered by Layerwise': 'Propulsé par Layerwise',
   'Gamepad settings and setup': 'Paramètres et configuration de la manette',
   'menu button::Back': 'Retour',
   'settings tab::Game': 'Jeu',

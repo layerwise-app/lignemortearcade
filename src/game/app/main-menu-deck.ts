@@ -271,7 +271,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
       </nav>
       <button id="difficulty"><span>${t('Difficulty')}</span><span id="level"></span><span aria-hidden="true">›</span></button>
     </section>
-    <footer><button id="controls">${KEYBOARD_ICON} ${t('Controls')}</button><button id="settings">${SETTINGS_ICON} ${t('Settings')}</button></footer>
+    <footer><button id="controls">${KEYBOARD_ICON} ${t('Controls')}</button><button id="settings">${SETTINGS_ICON} ${t('Settings')}</button><a id="poweredBy" href="https://layerwise.app" target="_blank" rel="noreferrer">${t('Powered by Layerwise')}</a></footer>
     <button id="padConnect" title="${escapeAttribute(t('Gamepad settings and setup'))}">${GAMEPAD_ICON}<span>${t('Gamepad')}</span><small>${t('Press a controller button')}</small></button>
     <section id="drawer" hidden>
       <div class="topbar"><button id="back">${BACK_ARROW_ICON} ${tx('menu button', 'Back')}</button><button id="scheme" hidden>${t('Gamepad')}</button></div>
@@ -783,14 +783,14 @@ export function createMainMenuDeck(preferences: any, host: any) {
         menuElementById('go').click();
         return;
       }
-      if (event.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
+      if (event.code === 'Enter' && !document.activeElement?.matches('button, a')) {
         event.preventDefault();
         menuElementById('go').click();
         return;
       }
       if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
         event.preventDefault();
-        const buttons: any[] = [...deck.querySelectorAll('section#home button,footer button,#padConnect')].filter(
+        const buttons: any[] = [...deck.querySelectorAll('section#home button,footer button,#poweredBy,#padConnect')].filter(
           (button: any) => button.offsetWidth && !button.disabled,
         );
         const focused = buttons.indexOf(document.activeElement);

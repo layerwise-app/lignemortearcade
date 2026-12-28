@@ -372,6 +372,7 @@ export const es: Dictionary = {
   'Difficulty': 'Dificultad',
   'Controls': 'Controles',
   'Settings': 'Ajustes',
+  'Powered by Layerwise': 'Creado con Layerwise',
   'Gamepad settings and setup': 'Ajustes y configuración del mando',
   'menu button::Back': 'Atrás',
   'settings tab::Game': 'Juego',

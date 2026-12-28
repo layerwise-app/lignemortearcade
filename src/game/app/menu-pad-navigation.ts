@@ -158,7 +158,7 @@ export function createMenuPadNavigation(menu: any, ui: any) {
           (control: any) => isFocusableControl(control) && (!(control.dataset.tab || control.dataset.book) || control === activeTab),
         )
       : [
-          ...menu.querySelectorAll('#choices button, #difficulty, footer button'),
+          ...menu.querySelectorAll('#choices button, #difficulty, footer button, #poweredBy'),
           elementById('tag'),
           elementById('submitScore'),
           elementById('padConnect'),

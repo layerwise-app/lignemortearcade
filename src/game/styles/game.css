@@ -3773,6 +3773,30 @@ footer svg {
   width: 1.29em;
   height: 1.29em;
 }
+#poweredBy {
+  align-self: center;
+  color: #dfd8c6b8;
+  font: 500 12px var(--mono);
+  text-decoration: none;
+  text-shadow: 0 1px 4px #000;
+  white-space: nowrap;
+}
+#poweredBy:is(:hover, :focus-visible) {
+  color: #fff7e2;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+#deck:not([data-state="title"]) #poweredBy {
+  display: none;
+}
+@media (max-width: 640px) {
+  #deck footer #poweredBy {
+    position: absolute;
+    left: 0;
+    bottom: 100%;
+    padding-block: 6px;
+  }
+}
 #deck.drawer footer {
   display: none;
 }
@@ -4696,7 +4720,8 @@ body[data-input="touch"] #padConnect {
   padding-left: 1em;
 }
 .touch-device #deck footer {
-  position: static;
+  position: relative;
+  inset: auto;
   flex: none;
   align-self: flex-start;
   margin: -53px 0 9px var(--inset);
