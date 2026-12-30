@@ -1,6 +1,7 @@
 import { TROPHY_ICON_SVG, formatScoreNumber, isPracticeRun } from './arcade-score-hud';
 import { REPLAY_MAX_BYTES, createReplayRecorder, dailyChallengeBonusForDay, formatUtcDay } from '../core/daily-challenge-replay-codec';
 import { applyBindingCaptions } from './gamepad-input-controller';
+import type { KeyAction } from './key-bindings';
 import { formatNumber, t, tx } from '../i18n';
 
 /** The letter that marks a Hard mode run in the tables; the caption below them explains it. */
@@ -599,7 +600,8 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
   };
 }
 
-const bindingKey = (key: string): string => '<span data-binding="' + key + '">' + key + '</span>';
+/** Placeholder that `applyBindingCaptions` fills with the player's key for an action. */
+const bindingKey = (action: KeyAction): string => '<span data-binding="' + action + '"></span>';
 
 export const SCORING_RULES_CAPTION = t('Hard mode adds 25% to base points. The clock stops between waves.');
 export const SCORING_RULES_HTML = `<div class="rules"><section>
@@ -609,15 +611,15 @@ export const SCORING_RULES_HTML = `<div class="rules"><section>
   <p>${t('Kill before the bar runs out. Reach these kill counts to raise your multiplier. Hits on a heavy buy time.')}</p>
   <div class="stops">${[1, 2, 3, 5, 7, 10, 14, 18].map((kills, index) => "<div><b>×" + (index + 1) + "</b>" + kills + "</div>").join("")}</div>
   <h3>${t('Stack bonuses')}</h3>
-  <p>${t('Fight inside a marked zone for double points. Rapid kills, point-blank shots and long headshots pay extra. Throw a flare with {key} to lure a pack. Shoot it for 180 per kill.', { key: bindingKey('G') })}</p>
+  <p>${t('Fight inside a marked zone for double points. Rapid kills, point-blank shots and long headshots pay extra. Throw a flare with {key} to lure a pack. Shoot it for 180 per kill.', { key: bindingKey('flare') })}</p>
   <h3>${t('Find ammo')}</h3>
-  <p>${t('Press {use} at an amber crate for all four guns and a flare. Crates recharge in 28s. Each wave clear tops up reserves. Use {reload} to reload.', { use: bindingKey('E'), reload: bindingKey('R') })}</p>
+  <p>${t('Press {use} at an amber crate for all four guns and a flare. Crates recharge in 28s. Each wave clear tops up reserves. Use {reload} to reload.', { use: bindingKey('use'), reload: bindingKey('reload') })}</p>
   </section><section><h3>${t('Bank or risk it')}</h3>
-  <p>${t('Your second kill starts a bonus. You lose it if the combo expires or you die. No target in sight? Press {key} to bank it and return to ×1. Your kill points are safe.', { key: bindingKey('B') })}</p>
+  <p>${t('Your second kill starts a bonus. You lose it if the combo expires or you die. No target in sight? Press {key} to bank it and return to ×1. Your kill points are safe.', { key: bindingKey('bank') })}</p>
   <h3>${t('Overdrive')}</h3>
-  <p>${t('Each kill at ×8 adds 25% charge. Banking keeps it. At 100%, press {key} for 7s of unlimited ammo, 35% more gun damage and +75 per kill.', { key: bindingKey('T') })}</p>
+  <p>${t('Each kill at ×8 adds 25% charge. Banking keeps it. At 100%, press {key} for 7s of unlimited ammo, 35% more gun damage and +75 per kill.', { key: bindingKey('overdrive') })}</p>
   <h3>${t('Roulette')}</h3>
-  <p>${t('Press {key} and switch to the gun shown. Get 3 kills in 10s for {points} + 250 per wave, before multipliers. A miss costs nothing.', { key: bindingKey('Y'), points: formatNumber(3000) })}</p>
+  <p>${t('Press {key} and switch to the gun shown. Get 3 kills in 10s for {points} + 250 per wave, before multipliers. A miss costs nothing.', { key: bindingKey('roulette'), points: formatNumber(3000) })}</p>
   <h3>${t('Last Train')}</h3>
   <p>${t('Every fifth wave gives 60s of unlimited ammo. Kill rewards climb from ×1 to ×4 in 15s steps.')}</p>
   <h3>${t('Daily challenge')}</h3>

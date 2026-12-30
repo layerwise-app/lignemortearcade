@@ -179,7 +179,7 @@ export function createArcadeScoreHud(root: HTMLElement, scores: any, viewport: a
           <div id="stations">${"<i></i>".repeat(8)}</div>
         </div>
       </div>
-      <div id="pot"><kbd>B</kbd> ${tx('action, secure the bonus', 'Bank')} <b></b></div>
+      <div id="pot"><kbd></kbd> ${tx('action, secure the bonus', 'Bank')} <b></b></div>
       <div id="banked"></div>
     </div>
     <div id="burst"></div>

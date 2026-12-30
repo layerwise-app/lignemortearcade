@@ -5315,3 +5315,111 @@ select optgroup {
 select option:checked {
   color: var(--gold);
 }
+
+/* Settings → Keys: three columns of actions, each with a main and an
+   alternative key. */
+#deck #drawer:has(.bindings) {
+  width: min(100%, calc(78em + 2 * var(--inset)));
+}
+#deck #drawer #list.bindings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 3vw;
+}
+/* Stays in sight while scrolling: it says what the chosen key is waiting for.
+   Two lines are reserved so that a longer message moves nothing. */
+#keyNote {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 3.4em;
+  margin: 0;
+  background: linear-gradient(90deg, #0b0f0e 45%, transparent 85%);
+  mask-image: linear-gradient(#000 80%, transparent);
+  color: var(--white);
+  font: 400 max(14px, 0.9rem) / 1.5 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#list.bindings h3 {
+  margin: 0.4em 0 0.4em;
+  color: var(--gold);
+  font-size: 1.25em;
+  letter-spacing: 0.08em;
+}
+#list.bindings section > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.4em 5.4em;
+  align-items: center;
+  gap: 0.4em;
+  min-height: max(36px, 4.9vh);
+  border-bottom: 1px solid #e6e9e326;
+  font-size: max(14px, 1rem);
+  line-height: 1.14;
+  letter-spacing: 0.038em;
+}
+#deck #list.bindings .key {
+  display: block;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0.2em 0.3em;
+  border: 1px solid #f2edd65c;
+  border-radius: 0.18em;
+  background: #12161677;
+  color: var(--white);
+  font: 500 max(12px, 0.78em) / 1.35 var(--mono);
+  letter-spacing: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#deck #list.bindings .key.empty {
+  border-color: #f2edd62e;
+  color: #a8ada8;
+}
+#deck #list.bindings .key.missing {
+  border: 1px dashed #ffa568;
+  color: #ffa568;
+}
+#deck #list.bindings .key.displaced {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#deck #list.bindings .key:is(:hover, :focus-visible) {
+  border-color: var(--gold);
+}
+#deck #list.bindings .key.listening {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--ink);
+}
+/* The list scrolls under the note here, so the note covers its full width. */
+@media (max-width: 1080px), (max-height: 760px) {
+  #keyNote {
+    background: #0b0f0e;
+    mask-image: none;
+  }
+}
+@media (max-width: 1080px) {
+  #deck #drawer #list.bindings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  #deck #drawer #list.bindings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Key names such as "Mouse 4" stay on one line in the HUD. */
+#hud kbd {
+  white-space: nowrap;
+}
+/* A remapped pad can name its button with a word instead of a letter. */
+body[data-pad] #advance kbd {
+  width: auto;
+  min-width: 1.4em;
+  padding-inline: 0.36em;
+  border-radius: 0.7em;
+}

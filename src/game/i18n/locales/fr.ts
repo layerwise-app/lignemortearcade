@@ -127,7 +127,6 @@ export const fr: Dictionary = {
   'Take ammo and a flare': 'Prendre munitions et fusée',
   'First aid': 'Se soigner',
   Extract: 'Fuir',
-  'key::Space': 'Espace',
   Climb: 'Grimper',
   Reload: 'Recharger',
   '{count} left': { one: '{count} restant', other: '{count} restants' },
@@ -150,8 +149,6 @@ export const fr: Dictionary = {
   'Measuring…': 'Mesure…',
 
   // Session notices and render quality line
-  'Arrows to look': 'Flèches\u202f: regarder',
-  'Right-drag to aim': 'Glisser droit\u202f: viser',
   'Retry mouse lock': 'Recapturer la souris',
   'Click or press {key} for sound': 'Cliquez ou appuyez sur {key} pour activer le son',
   'Performance lighting': 'Éclairage performance',
@@ -248,7 +245,7 @@ export const fr: Dictionary = {
   'P{player} · {name}': 'J{player} · {name}',
   Gamepad: 'Manette',
   Remap: 'Réassigner',
-  'Set up': 'Configurer',
+  'Map buttons': 'Attribuer les boutons',
   'This game needs a controller with two analog sticks, face buttons, shoulders, triggers and a D-pad.':
     'Ce jeu nécessite une manette dotée de deux sticks analogiques, de boutons d’action, de gâchettes hautes, de gâchettes et d’une croix directionnelle.',
   'Set up the selected gamepad. The diagram shows the active controller.':
@@ -311,8 +308,8 @@ export const fr: Dictionary = {
     'Appuyez sur un bouton pour passer à la manette. Les anneaux indiquent l’amplitude du stick qui est ignorée.',
   'The inner rings show the dead zone. Use Test inputs to check the controls without moving through menus.':
     'Les anneaux intérieurs indiquent la zone morte. Utilisez Tester les commandes pour les vérifier sans naviguer dans les menus.',
-  'Your browser did not map this controller. Choose Set up to assign the sticks and buttons.':
-    'Votre navigateur n’a pas reconnu la disposition de cette manette. Choisissez Configurer pour attribuer les sticks et les boutons.',
+  'Your browser did not map this controller. Choose Map buttons to assign the sticks and buttons.':
+    'Votre navigateur n’a pas reconnu la disposition de cette manette. Choisissez Attribuer les boutons pour régler les sticks et les boutons.',
   'Open the game directly in a browser tab and allow gamepad access. You can still play with the keyboard.':
     'Ouvrez le jeu directement dans un onglet du navigateur et autorisez l’accès aux manettes. Vous pouvez toujours jouer au clavier.',
   'Open the game in a recent desktop browser using HTTPS or localhost. Keyboard and mouse are still available.':
@@ -447,6 +444,40 @@ export const fr: Dictionary = {
     'Regardez une partie à 102 éliminations ou prenez la main pour vous entraîner.',
   'Watch 102 kills in the dark or take over.': 'Regardez 102 éliminations dans le noir ou prenez la main.',
   'Restore defaults': 'Rétablir les réglages par défaut',
+  // Key bindings and custom button names
+  'Move forward': 'Avancer',
+  'Move back': 'Reculer',
+  'Move left': 'Aller à gauche',
+  'Move right': 'Aller à droite',
+  'Look up': 'Regarder en haut',
+  'Look down': 'Regarder en bas',
+  'Look left': 'Regarder à gauche',
+  'Look right': 'Regarder à droite',
+  'Carbine': 'Carabine',
+  'Shotgun': 'Fusil à pompe',
+  'Marksman rifle': 'Fusil de précision',
+  'Burst SMG': 'PM à rafales',
+  'Not set': 'Non défini',
+  'Mouse {number}': 'Souris {number}',
+  'middle mouse button, abbreviated::MMB': 'Clic M',
+  'settings tab::Keys': 'Touches',
+  'Button {number}': 'Bouton {number}',
+  'gamepad axis::Axis {number}': 'Axe {number}',
+  'Press {key} for Overdrive': 'Appuyez sur {key} pour le Surrégime',
+  'Change any key or mouse button under Keys.': 'Modifiez les touches et les boutons de la souris dans Touches.',
+  'Change any key under Settings → Keys. Without mouse lock, use {keys} or middle-drag to look. Amber marks ammo and green marks first aid.': 'Modifiez les touches dans Paramètres → Touches. Sans capture de la souris, regardez avec {keys} ou en glissant au clic molette. L’orange signale les munitions, le vert les soins.',
+  'Hold {key} to aim with a trackpad. Use {lookKeys} to look around.': 'Maintenez {key} pour viser au pavé tactile. Utilisez {lookKeys} pour regarder autour de vous.',
+  'Select a key to change it. The second column is an alternative.': 'Sélectionnez une touche pour la modifier. La seconde colonne est l’alternative.',
+  '{action}: press a key or mouse button. Backspace clears it, {back} cancels.': '{action}\u202f: appuyez sur une touche ou un bouton de la souris. Backspace efface, {back} annule.',
+  'That key is reserved. Press another one.': 'Cette touche est réservée. Appuyez sur une autre.',
+  'The mouse always turns the view, the wheel cycles weapons and Esc pauses.': 'La souris oriente toujours la vue, la molette parcourt les armes et Esc met en pause.',
+  '{action}, main key: {key}': '{action}, touche principale\u202f: {key}',
+  '{action}, alternative key: {key}': '{action}, touche alternative\u202f: {key}',
+  '{action}: key cleared.': '{action}\u202f: touche effacée.',
+  '{key} is now {action}.': '{key}\u202f: {action}.',
+  '{key} is now {action}. {other} moved to {otherKey}.': '{key}\u202f: {action}. {other} passe sur {otherKey}.',
+  '{key} is now {action} and no longer {other}.': '{key}\u202f: {action}, et non plus {other}.',
+  '{key} is now {action}. {other} has no key.': '{key}\u202f: {action}. {other} n’a plus de touche.',
   'recorded run playback::Replay': 'Replay',
   'Loading demo…': 'Chargement de la démo…',
   'Retry demo': 'Relancer la démo',
@@ -460,8 +491,6 @@ export const fr: Dictionary = {
   Keyboard: 'Clavier',
   'Adjust the sticks and optional vibration in Settings. Select your initials to edit them with the D-pad.':
     'Réglez les sticks et les vibrations, facultatives, dans Paramètres. Sélectionnez vos initiales pour les modifier avec la croix directionnelle.',
-  'On AZERTY, ZQSD moves and A swaps weapons. Without mouse lock, use arrows or middle-drag to look. Right-drag aims. Left-drag fires. Amber marks ammo and green marks first aid.':
-    'En AZERTY, ZQSD pour se déplacer et A pour changer d’arme. Sans capture de la souris, regardez avec les flèches ou en glissant au clic molette. Glissez au clic droit pour viser, au clic gauche pour tirer. L’orange signale les munitions, le vert les soins.',
   Unmute: 'Rétablir le son',
   'Exit fullscreen': 'Quitter le plein écran',
   'Performance mode uses a fixed light budget': 'Le mode Performance utilise un budget d’éclairage fixe',
@@ -477,8 +506,6 @@ export const fr: Dictionary = {
   'A zero setting removes the corresponding lens effect.': 'Un réglage à zéro supprime l’effet d’objectif correspondant.',
   'Open Touch to adjust auto-fire and look sensitivity.':
     'Ouvrez Tactile pour régler le tir auto et la sensibilité de la caméra.',
-  'Hold X to aim with a trackpad. Use the arrow keys to look around.':
-    'Maintenez X pour viser au pavé tactile. Utilisez les flèches pour regarder autour de vous.',
   'The language could not be saved in this browser.': 'La langue n’a pas pu être enregistrée dans ce navigateur.',
   'Return to the main menu to change the language.': 'Revenez au menu principal pour changer de langue.',
   On: 'Oui',
@@ -555,8 +582,6 @@ export const fr: Dictionary = {
   'Daily  /  +{points} per V9 marksman kill': 'Défi du jour  /  +{points} par élimination au fusil de précision V9',
   'Daily  /  +{points} per F12 shotgun kill': 'Défi du jour  /  +{points} par élimination au fusil à pompe F12',
   'Tap Overdrive': 'Touchez Surrégime',
-  'D-pad ↑ for Overdrive': 'Croix ↑ pour le Surrégime',
-  'Press T for Overdrive': 'Appuyez sur T pour le Surrégime',
   'Chain 2 kills to bank a bonus': 'Enchaînez 2 éliminations pour encaisser un bonus',
   '{count} more kill at ×8 to charge Overdrive': {
     one: 'Encore {count} élimination à ×8 pour charger le Surrégime',

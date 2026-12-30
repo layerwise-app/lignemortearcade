@@ -2,7 +2,7 @@
  * How one of the 20 logical pad slots is read from a raw device.
  * Slots 0-3 are the standard axes (sticks), slots 4-19 are standard buttons 0-15.
  */
-interface PadBinding {
+export interface PadBinding {
   kind: "button" | "stick" | "axis" | "hat";
   index: number;
   sign?: number;
@@ -304,7 +304,7 @@ export function createGamepadRemapper(readPads: () => any = () => globalThis.nav
     for (const entry of entries)
       if (entry) {
         const { index, id, standard, axes, buttons, bindings } = entry;
-        list.push({ index, id, standard, axes, buttons, mapped: !!bindings });
+        list.push({ index, id, standard, axes, buttons, bindings, mapped: !!bindings });
       }
     return list;
   }
@@ -387,6 +387,7 @@ export function createGamepadRemapper(readPads: () => any = () => globalThis.nav
     status.index = bindings.length;
     status.optional = isOptionalPadSlot(bindings.length);
     status.phase = session.phase;
+    status.bindings = bindings;
     if (session.phase === "done") {
       const confirmHeld = readPadBindingValue(bindings[4], raw) > 0.5;
       const backHeld = readPadBindingValue(bindings[5], raw) > 0.5;

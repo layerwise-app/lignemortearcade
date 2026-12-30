@@ -1,3 +1,4 @@
+import { createDefaultKeyBindings, sanitizeKeyBindings } from './key-bindings';
 import { LANGUAGE_CHOICES, LANGUAGE_NAMES, detectBrowserLocale, locale, t, tx } from '../i18n';
 
 /** Usable viewport size in CSS pixels, kept current by the viewport tracker. */
@@ -124,12 +125,14 @@ export const DEFAULT_PREFERENCES: Record<string, any> = {
   touchSprint: true,
   touchOpacity: 0.8,
   language: 'auto',
+  keyBindings: createDefaultKeyBindings(),
 };
 
 /** Fresh preferences: the defaults, with camera motion off when the system asks for reduced motion. */
 export function createDefaultPreferences(): Record<string, any> {
   return {
     ...DEFAULT_PREFERENCES,
+    keyBindings: createDefaultKeyBindings(),
     motion: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 0 : DEFAULT_PREFERENCES.motion,
   };
 }
@@ -151,6 +154,7 @@ export function loadStoredPreferences(): Record<string, any> {
       )
         preferences[key] = DEFAULT_PREFERENCES[key];
     }
+    preferences.keyBindings = sanitizeKeyBindings(preferences.keyBindings);
     if (!LANGUAGE_CHOICES.includes(preferences.language)) preferences.language = DEFAULT_PREFERENCES.language;
   } catch {}
   return preferences;

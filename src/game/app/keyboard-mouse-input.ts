@@ -1,41 +1,21 @@
 import { createGamepadInput } from './gamepad-input-controller';
 import { createTouchInput } from './touch-controls-overlay';
+import { type KeyAction, SYSTEM_KEY_ACTIONS, bindingCode, keyActionFor, keySlotsOf, learnKeyLabel } from './key-bindings';
 
 /** Radians of look per pixel of mouse movement at sensitivity 1. */
 export const MOUSE_LOOK_RADIANS_PER_PIXEL = 0.00181;
 
-/** Keys the game consumes while playing (their default browser action is prevented). */
-export const GAMEPLAY_KEY_CODES = new Set([
-  "KeyW",
-  "KeyS",
-  "KeyA",
-  "KeyD",
-  "ArrowLeft",
-  "ArrowRight",
-  "ArrowUp",
-  "ArrowDown",
-  "ShiftLeft",
-  "ShiftRight",
-  "ControlLeft",
-  "ControlRight",
-  "Space",
-  "KeyC",
-  "KeyJ",
-  "KeyX",
-  "KeyR",
-  "KeyQ",
-  "Digit1",
-  "Digit2",
-  "Digit3",
-  "Digit4",
-  "KeyV",
-  "KeyE",
-  "KeyF",
-  "KeyG",
-  "KeyB",
-  "KeyT",
-  "KeyY",
-]);
+/** `MouseEvent.buttons` bit of each mouse button code. */
+const MOUSE_BUTTON_BITS: [code: string, bit: number][] = [
+  ["Mouse0", 1],
+  ["Mouse1", 4],
+  ["Mouse2", 2],
+  ["Mouse3", 8],
+  ["Mouse4", 16],
+];
+
+/** Browsers go back and forward in history on these mouse buttons unless the press is cancelled. */
+const FIRST_NAVIGATION_BUTTON = 3;
 
 export const KEY_LOOK_DEAD_TIME = 1 / 30;
 
@@ -66,6 +46,7 @@ interface PointerLockRequest {
  * touch handlers. `read()` returns the combined input for one frame.
  */
 export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings: any) {
+  // Keys and mouse buttons, by binding code.
   const heldKeys = new Set<string>();
   const tappedKeys = new Set<string>();
   const padMaps = hooks.maps;
@@ -84,9 +65,6 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
   let padRevision = -1;
   let mouseDX = 0;
   let mouseDY = 0;
-  let fireHeld = false;
-  let aimHeld = false;
-  let fireTapped = false;
   // Direction of a pending mouse wheel step (-1 or 1), or false when there is none.
   let wheelStep: any = false;
   let keyLookXTime = 0;
@@ -103,7 +81,7 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
     heldKeys.clear();
     tappedKeys.clear();
     mouseDX = mouseDY = 0;
-    fireHeld = aimHeld = fireTapped = wheelStep = false;
+    wheelStep = false;
     lastWheelTime = -Infinity;
     keyLookXTime = keyLookYTime = 0;
   }
@@ -125,7 +103,40 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
   }
 
   // Returns `any` because the result is also used as 0/1 in arithmetic.
-  const isDown = (...codes: string[]): any => codes.some((code) => heldKeys.has(code) || tappedKeys.has(code));
+  const isDown = (action: KeyAction): any => {
+    const [main, alternative] = keySlotsOf(action);
+    return heldKeys.has(main) || tappedKeys.has(main) || heldKeys.has(alternative) || tappedKeys.has(alternative);
+  };
+
+  function isHeld(action: KeyAction): boolean {
+    const [main, alternative] = keySlotsOf(action);
+    return heldKeys.has(main) || heldKeys.has(alternative);
+  }
+
+  function press(code: string): void {
+    heldKeys.add(code);
+    tappedKeys.add(code);
+  }
+
+  /** Lets go of a key or button and restarts the look ramps that depended on it. */
+  function letGo(code: string): void {
+    if (!heldKeys.delete(code)) return;
+    const action = keyActionFor(code);
+    if (action === "lookLeft" || action === "lookRight") keyLookXTime = 0;
+    if (action === "lookUp" || action === "lookDown") keyLookYTime = 0;
+    if (action === "aim" && !isHeld("aim")) keyLookXTime = keyLookYTime = 0;
+  }
+
+  /** Runs an action that acts once per press; returns false when the key has none. */
+  function runSystemAction(action: KeyAction | undefined, repeated: boolean): boolean {
+    if (!SYSTEM_KEY_ACTIONS.has(action)) return false;
+    if (repeated) return true;
+    if (action === "pause") hooks.pause();
+    else if (action === "hud") hooks.hud?.();
+    else if (action === "full") hooks.full?.();
+    else if (!locked) lock(true);
+    return true;
+  }
 
   function lockFailed(request: PointerLockRequest | null): void {
     if (!request || lockRequest !== request || !hooks.active() || document.pointerLockElement === canvas) return;
@@ -212,6 +223,9 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
   );
   window.addEventListener("keydown", (event) => {
     if (padMaps?.active) return;
+    learnKeyLabel(event);
+    const code = bindingCode(event.code);
+    const action = keyActionFor(code);
     if (event.code === "Enter" && pad.active && hooks.soundGesture?.(event)) {
       event.preventDefault();
       return;
@@ -220,14 +234,13 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
       if (hooks.active()) clear();
       return;
     }
-    // Ctrl combinations belong to the browser, except game keys pressed while Ctrl is held as crouch.
+    // Ctrl combinations belong to the browser, except game keys pressed while Ctrl is held as a game key.
     if (
       event.altKey ||
       event.isComposing ||
       (event.ctrlKey &&
-        event.code !== "ControlLeft" &&
-        event.code !== "ControlRight" &&
-        (!hooks.active() || !GAMEPLAY_KEY_CODES.has(event.code) || (!heldKeys.has("ControlLeft") && !heldKeys.has("ControlRight"))))
+        code !== "Control" &&
+        (!hooks.active() || !action || SYSTEM_KEY_ACTIONS.has(action) || !heldKeys.has("Control")))
     )
       return;
     if (!event.repeat) useKeyboard();
@@ -240,37 +253,20 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
       if (!event.repeat) hooks.menuKey?.(event);
       return;
     }
-    if (event.code === "Escape" || event.code === "KeyP") {
+    if (event.code === "Escape") {
       event.preventDefault();
       if (!event.repeat) hooks.pause();
       return;
     }
-    if (event.code === "KeyM") {
-      event.preventDefault();
-      if (!event.repeat && !locked) lock(true);
-      return;
-    }
-    if (event.code === "KeyH") {
-      if (!event.repeat) hooks.hud?.();
-      return;
-    }
-    if (event.code === "KeyN") {
-      if (!event.repeat) hooks.full?.();
-      return;
-    }
-    if (GAMEPLAY_KEY_CODES.has(event.code)) {
-      event.preventDefault();
-      if (!event.repeat) {
-        heldKeys.add(event.code);
-        tappedKeys.add(event.code);
-      }
-    }
+    if (!action) return;
+    event.preventDefault();
+    if (!runSystemAction(action, event.repeat) && !event.repeat) press(code);
   });
   window.addEventListener("keyup", (event) => {
-    heldKeys.delete(event.code);
-    if (event.code === "ArrowLeft" || event.code === "ArrowRight") keyLookXTime = 0;
-    if (event.code === "ArrowUp" || event.code === "ArrowDown") keyLookYTime = 0;
-    if (event.code === "KeyX" && !aimHeld) keyLookXTime = keyLookYTime = 0;
+    const code = bindingCode(event.code);
+    // The other Shift or Ctrl key is still down.
+    if ((code === "Shift" && event.shiftKey) || (code === "Control" && event.ctrlKey)) return;
+    letGo(code);
   });
   canvas.oncontextmenu = (event) => {
     if (hooks.active()) event.preventDefault();
@@ -288,24 +284,21 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
       event.preventDefault();
       return;
     }
-    if (event.button === 0) fireHeld = fireTapped = true;
-    if (event.button === 2) aimHeld = true;
+    const code = "Mouse" + event.button;
+    if (!runSystemAction(keyActionFor(code), false)) press(code);
     event.preventDefault();
   });
 
-  function releaseAim(): void {
-    aimHeld = false;
-    if (!heldKeys.has("KeyX")) keyLookXTime = keyLookYTime = 0;
-  }
-
   function releaseMouseButtons(): void {
-    fireHeld = fireTapped = false;
-    releaseAim();
+    for (const [code] of MOUSE_BUTTON_BITS) {
+      letGo(code);
+      tappedKeys.delete(code);
+    }
   }
 
   window.addEventListener("mouseup", (event) => {
-    if (event.button === 0) fireHeld = false;
-    if (event.button === 2) releaseAim();
+    if (event.button >= FIRST_NAVIGATION_BUTTON && hooks.active()) event.preventDefault();
+    letGo("Mouse" + event.button);
   });
   window.addEventListener("pointercancel", releaseMouseButtons);
   window.addEventListener("mouseout", (event) => {
@@ -321,10 +314,9 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
       pad.keyboard();
     if (hooks.active()) {
       if (unlockedLook) {
-        if (!(event.buttons & 1)) fireHeld = false;
-        if (aimHeld && !(event.buttons & 2)) releaseAim();
+        for (const [code, bit] of MOUSE_BUTTON_BITS) if (!(event.buttons & bit)) letGo(code);
       }
-      if (locked || (unlockedLook && !lockRequest && (fireHeld || aimHeld || event.buttons & 4))) {
+      if (locked || (unlockedLook && !lockRequest && (heldKeys.has("Mouse0") || heldKeys.has("Mouse2") || event.buttons & 4))) {
         mouseDX += event.movementX;
         mouseDY += event.movementY;
       }
@@ -345,48 +337,48 @@ export function createGameInput(canvas: HTMLCanvasElement, hooks: any, settings:
   /** Builds this frame's input from keyboard and mouse, then lets touch or the gamepad add theirs. */
   function read(dt: number, aimAmount = 0, loadout: any = null, padContext: any = null): any {
     const mouseScale = MOUSE_LOOK_RADIANS_PER_PIXEL * settings.sensitivity * (1 - aimAmount * 0.325);
-    const keyLookX = +isDown("ArrowRight") - isDown("ArrowLeft");
-    const keyLookY = +isDown("ArrowUp") - isDown("ArrowDown");
-    const aiming = aimHeld || isDown("KeyX");
+    const keyLookX = +isDown("lookRight") - isDown("lookLeft");
+    const keyLookY = +isDown("lookUp") - isDown("lookDown");
+    const aiming = isDown("aim");
     if (!aiming || Math.sign(keyLookXTime) !== keyLookX) keyLookXTime = 0;
     if (!aiming || Math.sign(keyLookYTime) !== keyLookY) keyLookYTime = 0;
     const input = {
-      forward: +isDown("KeyW") - isDown("KeyS"),
-      right: +isDown("KeyD") - isDown("KeyA"),
+      forward: +isDown("forward") - isDown("back"),
+      right: +isDown("right") - isDown("left"),
       lookX: mouseDX * mouseScale + keyLookDelta(keyLookX, keyLookXTime, 1.83, aiming, dt),
       lookY: mouseDY * mouseScale * (settings.invert ? 1 : -1) + keyLookDelta(keyLookY, keyLookYTime, 1.3, aiming, dt),
-      fire: fireHeld || fireTapped || isDown("KeyJ"),
+      fire: isDown("fire"),
       aim: aiming,
-      sprint: isDown("ShiftLeft", "ShiftRight"),
-      crouch: isDown("KeyC", "ControlLeft", "ControlRight"),
-      jump: isDown("Space"),
-      reload: isDown("KeyR"),
-      swap: (!loadout && !!wheelStep) || isDown("KeyQ"),
-      select: isDown("Digit1")
+      sprint: isDown("sprint"),
+      crouch: isDown("crouch"),
+      jump: isDown("jump"),
+      reload: isDown("reload"),
+      swap: (!loadout && !!wheelStep) || isDown("swap"),
+      select: isDown("weapon1")
         ? 1
-        : isDown("Digit2")
+        : isDown("weapon2")
           ? 2
-          : isDown("Digit3")
+          : isDown("weapon3")
             ? 3
-            : isDown("Digit4")
+            : isDown("weapon4")
               ? 4
               : wheelStep && loadout
                 ? 1 + (((loadout.swap?.slot ?? loadout.current) + wheelStep + loadout.slots.length) % loadout.slots.length)
                 : 0,
-      bank: isDown("KeyB"),
-      overdrive: isDown("KeyT"),
-      roulette: isDown("KeyY"),
-      melee: isDown("KeyV"),
-      use: isDown("KeyE"),
-      light: isDown("KeyF"),
-      flare: isDown("KeyG"),
+      bank: isDown("bank"),
+      overdrive: isDown("overdrive"),
+      roulette: isDown("roulette"),
+      melee: isDown("melee"),
+      use: isDown("use"),
+      light: isDown("light"),
+      flare: isDown("flare"),
     };
     if (aiming) {
       keyLookXTime += keyLookX * dt;
       keyLookYTime += keyLookY * dt;
     }
     mouseDX = mouseDY = 0;
-    wheelStep = fireTapped = false;
+    wheelStep = false;
     tappedKeys.clear();
     return touch?.enabled ? touch.mix(input, dt, aimAmount, loadout) : pad.mix(input, dt, aimAmount, loadout, padContext);
   }

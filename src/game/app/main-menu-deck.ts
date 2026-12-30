@@ -1,5 +1,8 @@
 import { dailyChallengeBonusForDay, formatUtcDay } from '../core/daily-challenge-replay-codec';
-import { PAD_BUTTON_LABELS, applyBindingCaptions, buildPadControlsReference } from './gamepad-input-controller';
+import { applyBindingCaptions, buildPadControlsReference } from './gamepad-input-controller';
+import { LOOK_KEY_ACTIONS, NO_KEY_LABEL, actionKeyLabel, actionKeysLabel, applyKeyBindings, keyGroupLabel, keyLabel, keySlotsOf, menuShortcutFor, onControlLabelsChange } from './key-bindings';
+import { createKeyBindingsPanel } from './key-bindings-panel';
+import { padButtonLabels, setPromptPad } from './pad-button-labels';
 import { TROPHY_ICON_SVG, formatScoreNumber, isPracticeRun } from './arcade-score-hud';
 import { createUpgradeDraftScreen } from './upgrade-draft-screen';
 import { createGamepadSettingsPanel } from './gamepad-settings-panel';
@@ -44,46 +47,46 @@ export const padMenuNumber = (value: number | string): string => String(value).p
 export const formatRunClock = (seconds: number): string =>
   padMenuNumber(Math.floor(seconds / 60)) + ':' + padMenuNumber(Math.floor(seconds % 60));
 
-/** Keyboard and mouse controls, as `[section title, [keys, action][]]`. */
-export const KEYBOARD_CONTROL_SECTIONS: any[][] = [
+/** Keyboard and mouse controls with the player's own keys, as `[section title, [keys, action][]]`. */
+export const buildKeyboardControlsReference = (): any[][] => [
   [
     t('Movement'),
     [
-      ["W A S D", t('Move')],
-      [t('Mouse') + " / ↑↓←→", t('Look')],
-      ["Shift", t('Sprint')],
-      ["C / Ctrl", t('Crouch')],
-      [tx('keyboard key', 'Space'), t('Jump or climb')],
-      ["E", t('Resupply or extract')],
-      ["F", t('Flashlight')],
-      ["M", t('Retry mouse lock')],
+      [keyGroupLabel(['forward', 'left', 'back', 'right']), t('Move')],
+      [t('Mouse') + ' / ' + keyGroupLabel(LOOK_KEY_ACTIONS), t('Look')],
+      [actionKeysLabel('sprint'), t('Sprint')],
+      [actionKeysLabel('crouch'), t('Crouch')],
+      [actionKeysLabel('jump'), t('Jump or climb')],
+      [actionKeysLabel('use'), t('Resupply or extract')],
+      [actionKeysLabel('light'), t('Flashlight')],
+      [actionKeysLabel('lock'), t('Retry mouse lock')],
     ],
   ],
   [
     t('Weapons'),
     [
-      [tx('left mouse button, abbreviated', 'LMB') + " / J", tx('weapon action', 'Fire')],
-      [tx('right mouse button, abbreviated', 'RMB') + " / X", t('Aim down sights')],
-      ["R", tx('weapon action', 'Reload')],
-      ["V", t('Melee')],
-      ["G", t('Throw flare')],
-      ["1 / 2", t('Carbine / shotgun')],
-      ["3 / 4", t('Marksman / burst SMG')],
-      ["Q", t('Previous weapon')],
+      [actionKeysLabel('fire'), tx('weapon action', 'Fire')],
+      [actionKeysLabel('aim'), t('Aim down sights')],
+      [actionKeysLabel('reload'), tx('weapon action', 'Reload')],
+      [actionKeysLabel('melee'), t('Melee')],
+      [actionKeysLabel('flare'), t('Throw flare')],
+      [actionKeyLabel('weapon1') + ' / ' + actionKeyLabel('weapon2'), t('Carbine / shotgun')],
+      [actionKeyLabel('weapon3') + ' / ' + actionKeyLabel('weapon4'), t('Marksman / burst SMG')],
+      [actionKeysLabel('swap'), t('Previous weapon')],
       [tx('mouse wheel', 'Wheel'), t('Cycle weapons')],
     ],
   ],
   [
     t('Arcade & system'),
     [
-      ["B", t('Bank combo bonus')],
-      ["T", t('Activate Overdrive')],
-      ["Y", t('Weapon roulette')],
-      ["1 / 2 / 3", t('Pick upgrade')],
-      ["P / Esc", tx('control action', 'Pause')],
-      ["H", t('Toggle HUD')],
-      ["N", t('Full screen')],
-      ["F3", tx('performance overlay', 'Performance')],
+      [actionKeysLabel('bank'), t('Bank combo bonus')],
+      [actionKeysLabel('overdrive'), t('Activate Overdrive')],
+      [actionKeysLabel('roulette'), t('Weapon roulette')],
+      ['1 / 2 / 3', t('Pick upgrade')],
+      [keySlotsOf('pause').some(Boolean) ? actionKeysLabel('pause') + ' / Esc' : 'Esc', tx('control action', 'Pause')],
+      [actionKeysLabel('hud'), t('Toggle HUD')],
+      [actionKeysLabel('full'), t('Full screen')],
+      ['F3', tx('performance overlay', 'Performance')],
     ],
   ],
 ];
@@ -97,13 +100,11 @@ export const renderControlSections = (sections: any[][]): string =>
         title +
         '</h3>' +
         bindings
-          .map(([keys, action]: string[]) => '<div><kbd>' + keys + '</kbd><span>' + action + '</span></div>')
+          .map(([keys, action]: string[]) => '<div><kbd>' + escapeText(keys) + '</kbd><span>' + action + '</span></div>')
           .join('') +
         '</section>',
     )
     .join('');
-
-export const KEYBOARD_CONTROLS_HTML = renderControlSections(KEYBOARD_CONTROL_SECTIONS);
 
 /** Gamepad. */
 export const GAMEPAD_ICON = menuLineIcon(
@@ -178,6 +179,9 @@ export const DEMO_MENU_ENTRIES: Record<string, any> = {
   },
 };
 
+/** Escapes a text for use in HTML: some keyboards print "<" or "&" on a key. */
+const escapeText = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
 /** Escapes a text for use inside a double-quoted HTML attribute. */
 const escapeAttribute = (text: string): string => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
@@ -226,7 +230,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
         demo.hint ??
         (device === 'touch'
           ? demo.touchHint
-          : demo.keyHint(PAD_BUTTON_LABELS[device]?.a || tx('keyboard key', 'Space')))
+          : demo.keyHint(padButtonLabels(device)?.a || tx('keyboard key', 'Space')))
       );
     }
     return blackoutRequested
@@ -246,7 +250,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
   deck.id = 'deck';
   deck.innerHTML = `
     <div id="utility"><button id="mute" title="${escapeAttribute(t('Mute'))}" aria-label="${escapeAttribute(t('Mute'))}">${SPEAKER_ON_ICON}</button>
-      <button id="fullscreen" title="${escapeAttribute(t('Fullscreen'))} (N)" aria-label="${escapeAttribute(t('Fullscreen'))}">${FULLSCREEN_ICON}</button></div>
+      <button id="fullscreen" title="${escapeAttribute(t('Fullscreen'))}" aria-label="${escapeAttribute(t('Fullscreen'))}">${FULLSCREEN_ICON}</button></div>
     <section id="home">
       <div id="eyebrow"><span class="line">9</span> Saint-Martin <span class="city">Paris</span></div>
       <div id="wordmark"><h1 id="brand"><span>Ligne</span><span>Morte</span></h1>
@@ -276,7 +280,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     <section id="drawer" hidden>
       <div class="topbar"><button id="back">${BACK_ARROW_ICON} ${tx('menu button', 'Back')}</button><button id="scheme" hidden>${t('Gamepad')}</button></div>
       <h2 id="heading"></h2>
-      <nav id="tabs"><button data-tab="play">${tx('settings tab', 'Game')}</button><button data-tab="image">${tx('settings tab', 'Display')}</button><button data-tab="camera">${t('Bodycam')}</button><button data-tab="pad">${t('Gamepad')}</button><button data-tab="audio">${t('Audio')}</button></nav>
+      <nav id="tabs"><button data-tab="play">${tx('settings tab', 'Game')}</button><button data-tab="image">${tx('settings tab', 'Display')}</button><button data-tab="camera">${t('Bodycam')}</button><button data-tab="keys">${tx('settings tab', 'Keys')}</button><button data-tab="pad">${t('Gamepad')}</button><button data-tab="audio">${t('Audio')}</button></nav>
       <div id="journeys" hidden>
         <button id="story"><span>${tx('game mode', 'Escape')}</span><small>${t('Fight through three waves and escape north.')}</small></button>
         <button id="endless"><span>${tx('game mode', 'Endless')}</span><small>${t('Face wave after wave without chasing a score.')}</small></button>
@@ -366,6 +370,11 @@ export function createMainMenuDeck(preferences: any, host: any) {
   let state = 'loading';
   let volumeBeforeMute = preferences.volume || 0.62;
   const padMonitor = createGamepadSettingsPanel(preferences, host);
+  const keysPanel = createKeyBindingsPanel({
+    bindings: () => preferences.keyBindings,
+    save: () => host.change('keyBindings'),
+    padLabels: () => padButtonLabels(device),
+  });
   /** Active input device: a pad layout id, "touch", or "" for keyboard and mouse. */
   let device = '';
   let showingPadControls = false;
@@ -412,34 +421,21 @@ export function createMainMenuDeck(preferences: any, host: any) {
       return;
     }
     menuElementById('list').innerHTML = forPad
-      ? renderControlSections(buildPadControlsReference(PAD_BUTTON_LABELS[device] ? device : padMonitor.layout, preferences))
-      : KEYBOARD_CONTROLS_HTML;
+      ? renderControlSections(buildPadControlsReference(padButtonLabels(device) ? device : padMonitor.layout, preferences))
+      : renderControlSections(buildKeyboardControlsReference());
     setMenuText('scheme', forPad ? (device === 'touch' ? t('Touch') : t('Keyboard')) : t('Gamepad'));
     setMenuText('heading', forPad ? t('Gamepad') : t('Controls'));
     setMenuText(
       'caption',
       forPad
         ? t('Adjust the sticks and optional vibration in Settings. Select your initials to edit them with the D-pad.')
-        : t('On AZERTY, ZQSD moves and A swaps weapons. Without mouse lock, use arrows or middle-drag to look. Right-drag aims. Left-drag fires. Amber marks ammo and green marks first aid.'),
+        : t('Change any key under Settings → Keys. Without mouse lock, use {keys} or middle-drag to look. Amber marks ammo and green marks first aid.', { keys: keyGroupLabel(LOOK_KEY_ACTIONS) }),
     );
   }
   menuElementById('scheme').onclick = () => showControls(!showingPadControls);
-  /** Switches prompts and hints to another input device. */
-  function setDevice(nextDevice: string): void {
-    if (device === nextDevice) return;
-    menuNavigation.finishEdit();
-    device = nextDevice;
-    const glyphs = PAD_BUTTON_LABELS[nextDevice];
-    if (glyphs) document.body.dataset.pad = device;
-    else delete document.body.dataset.pad;
-    if (device === 'touch' && !deck.querySelector('[data-tab=touch]')) {
-      const touchTab = document.createElement('button');
-      touchTab.dataset.tab = 'touch';
-      touchTab.textContent = t('Touch');
-      touchTab.onclick = () => showTab('touch');
-      menuElementById('tabs').prepend(touchTab);
-      if (!panel && tab === 'play') tab = 'touch';
-    }
+  /** Rewrites every prompt outside the controls list with the current device's keys or buttons. */
+  function refreshPrompts(): void {
+    const glyphs = padButtonLabels(device);
     menuElementById('advance').innerHTML = glyphs ? '<kbd>' + glyphs.a + '</kbd>' + ADVANCE_ARROW_ICON : ADVANCE_ARROW_ICON;
     menuElementById('controls').innerHTML =
       (device === 'touch' ? touchIconSvg('touch') : glyphs ? GAMEPAD_ICON : KEYBOARD_ICON) + ' ' + t('Controls');
@@ -452,9 +448,37 @@ export function createMainMenuDeck(preferences: any, host: any) {
       (!deck.contains(document.activeElement) || document.activeElement === menuElementById('go'))
     )
       setMenuText('info', titleHint());
-    if (panel === 'controls') showControls(!!glyphs);
     if (panel === 'scores' || panel === 'scoring') applyBindingCaptions(deck);
     if (panel === 'settings') update();
+  }
+  onControlLabelsChange(() => {
+    refreshPrompts();
+    if (panel === 'controls') showControls(showingPadControls);
+  });
+  /** Switches prompts and hints to another input device. */
+  function setDevice(nextDevice: string): void {
+    if (device === nextDevice) return;
+    menuNavigation.finishEdit();
+    device = nextDevice;
+    // The keys tab needs a keyboard, so it leaves with it.
+    deck.querySelector('[data-tab=keys]').hidden = device === 'touch';
+    if (device === 'touch' && tab === 'keys') {
+      if (panel === 'settings') showTab('play');
+      else tab = 'play';
+    }
+    const glyphs = padButtonLabels(nextDevice);
+    if (glyphs) document.body.dataset.pad = device;
+    else delete document.body.dataset.pad;
+    if (device === 'touch' && !deck.querySelector('[data-tab=touch]')) {
+      const touchTab = document.createElement('button');
+      touchTab.dataset.tab = 'touch';
+      touchTab.textContent = t('Touch');
+      touchTab.onclick = () => showTab('touch');
+      menuElementById('tabs').prepend(touchTab);
+      if (!panel && tab === 'play') tab = 'touch';
+    }
+    refreshPrompts();
+    if (panel === 'controls') showControls(!!glyphs);
     if (glyphs && !panel && !deck.hidden && state !== 'upgrade' && !deck.contains(document.activeElement))
       menuElementById('go').focus({ preventScroll: true });
   }
@@ -462,6 +486,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     play: GAME_SETTING_ROWS,
     image: DISPLAY_SETTING_ROWS,
     camera: BODYCAM_SETTING_ROWS,
+    keys: [['keyBindings']],
     pad: GAMEPAD_SETTING_ROWS,
     audio: AUDIO_SETTING_ROWS,
     touch: TOUCH_SETTING_ROWS,
@@ -514,6 +539,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     const focusTarget = menuElementById(openedFromPadButton ? 'padConnect' : panel);
     openedFromPadButton = false;
     padMonitor.show(false);
+    keysPanel.hide();
     panel = null;
     menuElementById('drawer').hidden = true;
     menuElementById('home').hidden = false;
@@ -528,6 +554,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     cancelLoadingDemo();
     openedFromPadButton = false;
     padMonitor.show(false);
+    keysPanel.hide();
     panel = name;
     deck.scrollTop = 0;
     const isControls = name === 'controls';
@@ -552,9 +579,17 @@ export function createMainMenuDeck(preferences: any, host: any) {
     } else if (name === 'modes') {
       menuElementById('story').focus();
       return;
-    } else if (isControls) showControls(!!PAD_BUTTON_LABELS[device]);
+    } else if (isControls) showControls(!!padButtonLabels(device));
     else showTab(tab);
     menuElementById('back').focus({ preventScroll: true });
+  }
+  /** How to aim without a mouse button, naming the player's own keys. */
+  function trackpadHint(): string {
+    const aimKey = keySlotsOf('aim').find((code) => code && !code.startsWith('Mouse'));
+    const lookKeys = keyGroupLabel(LOOK_KEY_ACTIONS);
+    return aimKey && lookKeys !== NO_KEY_LABEL
+      ? t('Hold {key} to aim with a trackpad. Use {lookKeys} to look around.', { key: keyLabel(aimKey), lookKeys })
+      : t('Change any key or mouse button under Keys.');
   }
   /** Applies a changed preference (when given) and refreshes everything that mirrors the preferences. */
   function update(changedKey?: string): void {
@@ -566,7 +601,8 @@ export function createMainMenuDeck(preferences: any, host: any) {
     menuElementById('mute').title = muteLabel;
     menuElementById('mute').setAttribute('aria-label', muteLabel);
     const fullscreenLabel = !!document.fullscreenElement ? t('Exit fullscreen') : t('Fullscreen');
-    menuElementById('fullscreen').title = fullscreenLabel + ' (N)';
+    const fullscreenKey = actionKeyLabel('full');
+    menuElementById('fullscreen').title = fullscreenLabel + (fullscreenKey === NO_KEY_LABEL ? '' : ' (' + fullscreenKey + ')');
     menuElementById('fullscreen').setAttribute('aria-label', fullscreenLabel);
     menuElementById('fullscreen').hidden = !document.fullscreenEnabled;
     if (panel === 'settings') {
@@ -583,7 +619,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
         raysSelect.selectedIndex = performanceMode ? 0 : +(preferences.rays === 1);
         raysSelect.title = performanceMode ? t('Performance mode disables ray tracing') : '';
       }
-      const glyphs = PAD_BUTTON_LABELS[device];
+      const glyphs = padButtonLabels(device);
       const caption =
         tab === 'touch'
           ? t('On target fires at zombies under the crosshair. Sights only waits for you to raise the sights. You can always hold the bullet button to fire.')
@@ -591,6 +627,8 @@ export function createMainMenuDeck(preferences: any, host: any) {
             ? t('Headphones help place nearby voices. Environment includes the train.')
             : tab === 'image'
               ? host.quality()
+              : tab === 'keys'
+                ? t('The mouse always turns the view, the wheel cycles weapons and Esc pauses.')
               : tab === 'pad'
                 ? t('Aim sensitivity applies while looking down sights. Slowdown helps with small corrections near visible enemies.')
                 : glyphs
@@ -599,7 +637,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
                     ? t('A zero setting removes the corresponding lens effect.')
                     : device === 'touch'
                       ? t('Open Touch to adjust auto-fire and look sensitivity.')
-                      : t('Hold X to aim with a trackpad. Use the arrow keys to look around.');
+                      : trackpadHint();
       const languageNote =
         tab !== 'play'
           ? ''
@@ -616,10 +654,17 @@ export function createMainMenuDeck(preferences: any, host: any) {
   function showTab(name: string): void {
     tab = name;
     padMonitor.show(tab === 'pad');
+    keysPanel.hide();
     const rows = settingTabs[tab];
     for (const tabButton of menuElementById('tabs').children)
       tabButton.setAttribute('aria-pressed', String(tabButton.dataset.tab === tab));
     menuElementById('list').replaceChildren();
+    menuElementById('list').classList.toggle('bindings', tab === 'keys');
+    if (tab === 'keys') {
+      keysPanel.show(menuElementById('list'));
+      update();
+      return;
+    }
     for (const [key, label, minOrChoices = [true, false], maxOrLabels = [t('On'), t('Off')], stepSize, unit] of rows) {
       const row: any = document.createElement('label');
       row.innerHTML = '<span>' + label + '</span>';
@@ -682,7 +727,8 @@ export function createMainMenuDeck(preferences: any, host: any) {
     for (const [key] of settingTabs[tab]) {
       if (key !== 'language' || !languageLocked()) preferences[key] = defaults[key];
     }
-    update('all');
+    if (tab === 'keys') applyKeyBindings(preferences.keyBindings);
+    update(tab === 'keys' ? 'keyBindings' : 'all');
     showTab(tab);
     if (tab === 'play') applyLanguageChange();
   };
@@ -744,7 +790,8 @@ export function createMainMenuDeck(preferences: any, host: any) {
       event.preventDefault();
       return;
     }
-    if (event.code === 'KeyN') {
+    const shortcut = menuShortcutFor(event.code);
+    if (shortcut === 'full') {
       host.full();
       return;
     }
@@ -778,7 +825,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
         }
         return;
       }
-      if ((event.code === 'KeyP' || event.code === 'Escape') && state === 'pause') {
+      if ((shortcut === 'pause' || event.code === 'Escape') && state === 'pause') {
         event.preventDefault();
         menuElementById('go').click();
         return;
@@ -912,7 +959,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
       menuElementById('padConnect').click();
     } else if (state === 'title' && (directMode || pendingDemo || blackoutRequested))
       menuElementById(directMode || 'go').focus({ preventScroll: true });
-    else if (PAD_BUTTON_LABELS[device] && !loading && !failed) menuElementById('go').focus({ preventScroll: true });
+    else if (padButtonLabels(device) && !loading && !failed) menuElementById('go').focus({ preventScroll: true });
   }
   function progress(fraction: number): void {
     const percent = Math.round(fraction * 100) + '%';
@@ -922,14 +969,25 @@ export function createMainMenuDeck(preferences: any, host: any) {
   function fullError(): void {
     if (!panel) setMenuText('info', t('Your browser blocked fullscreen mode.'));
   }
+  let padIndex = -1;
+  /** Points the button prompts at the custom layout, if any, of the pad in use. */
+  function syncPromptPad(): void {
+    setPromptPad(host.maps?.available().find((pad: any) => pad.index === padIndex) ?? null);
+  }
+  function padList(): void {
+    padMonitor.refresh();
+    syncPromptPad();
+  }
   function padStatus(status: any): void {
     const wasDisconnected = padMonitor.disconnected;
     padMonitor.report(status);
-    if (panel === 'controls' && showingPadControls && !PAD_BUTTON_LABELS[device]) showControls(true);
+    padIndex = status.index;
+    syncPromptPad();
+    if (panel === 'controls' && showingPadControls && !padButtonLabels(device)) showControls(true);
     if (state === 'pause' && wasDisconnected !== padMonitor.disconnected) showPauseInfo();
   }
   function padKey(button: string, value: any): void {
-    if (!padMonitor.intercept(button)) menuNavigation.padKey(button, value);
+    if (!padMonitor.intercept(button) && !keysPanel.intercept(button)) menuNavigation.padKey(button, value);
   }
   return {
     show: show,
@@ -945,6 +1003,6 @@ export function createMainMenuDeck(preferences: any, host: any) {
     padStatus: padStatus,
     padSample: padMonitor.sample,
     padSetup: padMonitor.step,
-    padList: padMonitor.refresh,
+    padList: padList,
   };
 }

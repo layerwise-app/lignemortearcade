@@ -1,50 +1,6 @@
 import { t, tx } from '../i18n';
-
-/** Button captions per controller family, keyed by the standard-mapping button name. */
-export const PAD_BUTTON_LABELS: Record<string, Record<string, string>> = {
-  xbox: {
-    a: "A",
-    b: "B",
-    x: "X",
-    y: "Y",
-    lb: "LB",
-    rb: "RB",
-    lt: "LT",
-    rt: "RT",
-    ls: "LS",
-    rs: "RS",
-    start: "Menu",
-    view: "View",
-  },
-  ps: {
-    a: "×",
-    b: "○",
-    x: "□",
-    y: "△",
-    lb: "L1",
-    rb: "R1",
-    lt: "L2",
-    rt: "R2",
-    ls: "L3",
-    rs: "R3",
-    start: "Options",
-    view: "Share",
-  },
-  switch: {
-    a: "B",
-    b: "A",
-    x: "Y",
-    y: "X",
-    lb: "L",
-    rb: "R",
-    lt: "ZL",
-    rt: "ZR",
-    ls: "LS",
-    rs: "RS",
-    start: "+",
-    view: "−",
-  },
-};
+import { type KeyAction, actionKeyLabel } from './key-bindings';
+import { padButtonLabels, usesStandardDpad } from './pad-button-labels';
 
 /** Picks the controller family from the user's setting, else from the gamepad id string. */
 export function detectPadLayout(gamepadId: string, preferredLayout?: string): string {
@@ -590,47 +546,56 @@ export function createGamepadInput(
   };
 }
 
-/** Fills every `[data-binding]` element with the caption for the current input device. */
-export function applyBindingCaptions(root: any, padLabels: any = PAD_BUTTON_LABELS[document.body.dataset.pad as any]): void {
+/** Fills every `[data-binding]` element, which names a key action, with the caption for the current input device. */
+export function applyBindingCaptions(root: any, padLabels: any = padButtonLabels(document.body.dataset.pad)): void {
   const captions: Record<string, string> =
     document.body?.dataset?.input === 'touch'
       ? {
-          G: tx('touch button', 'Flare'),
-          E: tx('touch button', 'Supply'),
-          R: tx('touch button', 'Reload'),
-          B: tx('touch button', 'Bank'),
-          T: tx('touch button', 'Overdrive'),
-          Y: tx('touch button', 'Roulette'),
+          flare: tx('touch button', 'Flare'),
+          use: tx('touch button', 'Supply'),
+          reload: tx('touch button', 'Reload'),
+          bank: tx('touch button', 'Bank'),
+          overdrive: tx('touch button', 'Overdrive'),
+          roulette: tx('touch button', 'Roulette'),
         }
       : padLabels
-        ? { G: padLabels.lb, E: padLabels.x, R: padLabels.x, B: padLabels.rb, T: t('D-pad ↑'), Y: t('D-pad ↓') }
+        ? {
+            flare: padLabels.lb,
+            use: padLabels.x,
+            reload: padLabels.x,
+            bank: padLabels.rb,
+            overdrive: padLabels.up,
+            roulette: padLabels.down,
+          }
         : {};
   for (const element of root.querySelectorAll('[data-binding]')) {
-    const binding = element.dataset.binding;
-    element.textContent = captions[binding] || binding;
+    const action = element.dataset.binding as KeyAction;
+    element.textContent = captions[action] || actionKeyLabel(action);
   }
 }
 
 /** The controls reference shown in the menu: sections of [caption, action] rows. */
 export function buildPadControlsReference(layout: any, settings: any = {}): any[] {
-  const labels = PAD_BUTTON_LABELS[layout] || PAD_BUTTON_LABELS[settings.padLayout] || PAD_BUTTON_LABELS.xbox;
+  const labels = (padButtonLabels(layout) || padButtonLabels(settings.padLayout) || padButtonLabels('xbox'))!;
+  // View and the stick clicks can be skipped in a custom layout.
+  const optional = (label: string, caption: string): string => (label ? caption : t('Not set'));
   const sprintRow =
     settings.padSprint === 'auto'
       ? [t('Full tilt'), t('Sprint forward')]
       : settings.padSprint === 'hold'
-        ? [t('Hold {button}', { button: labels.ls }), t('Sprint')]
-        : [t('Press {button}', { button: labels.ls }), t('Toggle sprint')];
+        ? [optional(labels.ls, t('Hold {button}', { button: labels.ls })), t('Sprint')]
+        : [optional(labels.ls, t('Press {button}', { button: labels.ls })), t('Toggle sprint')];
   return [
     [
       t('Movement'),
       [
-        [t('Left stick'), tx('player movement', 'Move')],
-        [t('Right stick'), tx('player movement', 'Look')],
+        [labels.move, tx('player movement', 'Move')],
+        [labels.look, tx('player movement', 'Look')],
         sprintRow,
         [labels.b, t('Hold to crouch')],
         [labels.a, t('Jump or climb')],
-        [t('D-pad ←'), t('Flashlight')],
-        [labels.view, t('Toggle HUD')],
+        [labels.left, t('Flashlight')],
+        [optional(labels.view, labels.view), t('Toggle HUD')],
       ],
     ],
     [
@@ -640,8 +605,8 @@ export function buildPadControlsReference(layout: any, settings: any = {}): any[
         [labels.lt, t('Aim down sights')],
         [labels.x, t('Reload or use')],
         [labels.y, t('Previous weapon')],
-        [t('D-pad →'), t('Cycle four weapons')],
-        [t('Press {button}', { button: labels.rs }), t('Melee')],
+        [labels.right, t('Cycle four weapons')],
+        [optional(labels.rs, t('Press {button}', { button: labels.rs })), t('Melee')],
         [labels.lb, t('Throw flare')],
       ],
     ],
@@ -649,9 +614,9 @@ export function buildPadControlsReference(layout: any, settings: any = {}): any[
       t('Arcade & menus'),
       [
         [labels.rb, t('Bank combo bonus')],
-        [t('D-pad ↑'), t('Overdrive')],
-        [t('D-pad ↓'), t('Weapon roulette')],
-        [t('Stick / D-pad'), t('Navigate')],
+        [labels.up, t('Overdrive')],
+        [labels.down, t('Weapon roulette')],
+        [usesStandardDpad(labels) ? t('Stick / D-pad') : labels.move, t('Navigate')],
         [labels.a + ' / ' + labels.b, t('Choose / back')],
         [labels.lb + ' / ' + labels.rb, t('Switch tabs')],
         [labels.start, t('Pause or resume')],

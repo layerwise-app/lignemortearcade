@@ -1,5 +1,6 @@
 import { isRemappablePadShape } from './gamepad-remap-capture';
-import { PAD_BUTTON_LABELS, detectPadLayout } from './gamepad-input-controller';
+import { detectPadLayout } from './gamepad-input-controller';
+import { PAD_BUTTON_LABELS, padButtonLabels, resolvePadButtonLabels } from './pad-button-labels';
 import { t, tx } from '../i18n';
 
 export const padSetupElementById = (id: string): any => document.getElementById(id);
@@ -33,7 +34,7 @@ export const PAD_SETUP_STEPS: string[][] = [
 
 /**
  * Builds the controller setup dialog (the 20-step remap wizard) and wires the
- * "Set up" / "Reset layout" buttons and the device picker of the gamepad panel.
+ * "Map buttons" / "Reset layout" buttons and the device picker of the gamepad panel.
  */
 export function createPadSetupDialog(preferences: any, host: any, previewTemplate: any, applyGlyphs: any) {
   const maps = host.maps;
@@ -76,6 +77,7 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
   let userPicked = false;
   let lastActiveIndex = -1;
   let glyphs: any;
+  let glyphLayout = 'xbox';
   let shownStepKey = '';
   let message = '';
   /** Refreshes the device picker and buttons; returns the help message to show, if any. */
@@ -110,7 +112,7 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
       availablePads[0];
     if (selectedPad) deviceSelect.value = String(selectedPad.index);
     mapButton.disabled = !selectedPad || !isRemappablePadShape(selectedPad);
-    mapButton.textContent = selectedPad?.mapped ? t('Remap') : t('Set up');
+    mapButton.textContent = selectedPad?.mapped ? t('Remap') : t('Map buttons');
     resetButton.hidden = !selectedPad?.mapped;
     return selectedPad
       ? mapButton.disabled
@@ -137,6 +139,8 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
     dialog.dataset.phase = phase;
     dialog.dataset.step = stepIndex;
     const done = phase === 'done';
+    // Prompts name the controls captured so far, since those are the ones that confirm and go back.
+    const captured = resolvePadButtonLabels(glyphLayout, { standard: selectedPad?.standard, bindings: step.bindings ?? null });
     const lost = phase === 'lost';
     const stepInfo = PAD_SETUP_STEPS[stepIndex];
     const highlightCode = done || lost ? -1 : stepIndex < 4 ? 10 + (stepIndex >> 1) : stepIndex - 4;
@@ -160,7 +164,7 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
         : String(stepIndex + 1).padStart(2, '0') + ' / 20';
     padSetupElementById('padTarget').textContent = lost ? t('Connection lost') : done ? t('Ready to play') : stepInfo[0];
     const actionText = done
-      ? t('{confirm}  Save    /    {back}  Cancel', { confirm: glyphs.a, back: glyphs.b })
+      ? t('{confirm}  Save    /    {back}  Cancel', { confirm: captured.a, back: captured.b })
       : lost
         ? t('Setup stopped')
         : (glyphs[stepInfo[1]] || stepInfo[1]) + '   ·   ' + stepInfo[2];
@@ -173,7 +177,7 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
           : stepIndex === 10 || stepIndex === 11
             ? t('Pull the trigger all the way in.')
             : optional
-              ? t('Press the highlighted control or your preferred button for this action. Press {button} to skip.', { button: glyphs.b })
+              ? t('Press the highlighted control or your preferred button for this action. Press {button} to skip.', { button: captured.b })
               : t('Press the highlighted control or your preferred button for this action.'),
       release: t('Got it. Release to continue.'),
       duplicate: t('Already assigned. Release and try another control, or go back one step.'),
@@ -192,7 +196,7 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
     padSetupElementById('padExit').textContent = lost
       ? ''
       : selectedPad?.standard || selectedPad?.mapped
-        ? t('Hold {button} to cancel, or press {key}.', { button: glyphs.start, key: 'Esc' })
+        ? t('Hold {button} to cancel, or press {key}.', { button: resolvePadButtonLabels(glyphLayout, selectedPad).start, key: 'Esc' })
         : t('Press {key} to cancel.', { key: 'Esc' });
     if (done) saveButton.focus({ preventScroll: true });
     else if (lost) cancelButton.focus({ preventScroll: true });
@@ -223,6 +227,7 @@ export function createPadSetupDialog(preferences: any, host: any, previewTemplat
     message = '';
     shownStepKey = '';
     const layout = detectPadLayout(selectedPad.id, preferences.padLayout);
+    glyphLayout = layout;
     glyphs = PAD_BUTTON_LABELS[layout];
     applyGlyphs(demoPreview, layout, 'demo');
     dialog.showModal();
@@ -346,7 +351,7 @@ export function createGamepadSettingsPanel(preferences: any, host: any) {
     <select id="mapDevice" aria-label="${t('Controller to set up')}" hidden></select>
     <div class="pad-tools">
       <button id="testPad">${t('Test inputs')}</button><button id="testRumble">${t('Test vibration')}</button>
-      <button id="mapPad">${t('Set up')}</button><button id="resetPad" hidden>${t('Reset layout')}</button>
+      <button id="mapPad">${t('Map buttons')}</button><button id="resetPad" hidden>${t('Reset layout')}</button>
     </div>`;
   padMonitorElementById('list').after(monitor);
   const codeElements: any[] = [...monitor.querySelectorAll('[data-code]')];
@@ -468,7 +473,7 @@ export function createGamepadSettingsPanel(preferences: any, host: any) {
       active:
         t('The inner rings show the dead zone. Use Test inputs to check the controls without moving through menus.'),
       unsupported:
-        t('Your browser did not map this controller. Choose Set up to assign the sticks and buttons.'),
+        t('Your browser did not map this controller. Choose Map buttons to assign the sticks and buttons.'),
       blocked:
         t('Open the game directly in a browser tab and allow gamepad access. You can still play with the keyboard.'),
       unavailable:
@@ -489,7 +494,7 @@ export function createGamepadSettingsPanel(preferences: any, host: any) {
     setTextIfChangedGamepadSettings(
       padMonitorElementById('padHelp'),
       testing
-        ? t('Press {button} or Escape to return.', { button: PAD_BUTTON_LABELS[layout].start })
+        ? t('Press {button} or Escape to return.', { button: padButtonLabels(layout)!.start })
         : connected && preferences.rumble && !status.rumble
           ? t('Vibration is unavailable on this device. Use Test inputs to check the sticks and buttons.')
           : setupMessage || helpTexts[state],

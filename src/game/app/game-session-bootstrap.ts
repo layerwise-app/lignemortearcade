@@ -8,6 +8,7 @@ import { createCombatHudOverlay } from './combat-hud-overlay';
 import { createGamepadRemapper } from './gamepad-remap-capture';
 import { createMainMenuDeck } from './main-menu-deck';
 import { createGameInput } from './keyboard-mouse-input';
+import { LOOK_KEY_ACTIONS, NO_KEY_LABEL, actionKeyLabel, applyKeyBindings, keyGroupLabel, loadKeyboardLayout } from './key-bindings';
 import { computeAimSlowdownGain } from './touch-controls-overlay';
 import { formatUtcDay } from '../core/daily-challenge-replay-codec';
 import { createDemoTapeReader } from '../core/demo-tape-reader';
@@ -22,6 +23,8 @@ export const gpuFrameQueue = new GpuSubmitBacklog();
 export const resolutionGovernor = new RenderScaleGovernor();
 export const viewCanvas = document.getElementById('view');
 export const gameSettings = loadStoredPreferences();
+applyKeyBindings(gameSettings.keyBindings);
+void loadKeyboardLayout();
 export const launchParams = new URLSearchParams(location.search);
 export const resolutionOverride = launchParams.has('fast') ? 'fast' : launchParams.has('adaptive') ? 'adaptive' : null;
 // The saved resolution setting, kept aside while a ?fast / ?adaptive URL override is active.
@@ -55,6 +58,21 @@ stationAudio.levels(gameSettings);
 export const runRecordBooks = createArcadeScoreKeeper();
 export const combatHud = createCombatHudOverlay(runRecordBooks, gameViewport);
 export const isSessionPlaying = (): boolean => sessionState === 'play';
+
+/**
+ * In fullscreen the browser takes Esc to leave it. Where the browser allows it (Chrome and Edge),
+ * the game keeps the key so that Esc pauses; holding Esc still leaves fullscreen.
+ */
+async function keepEscapeInFullscreen(): Promise<void> {
+  const { keyboard } = navigator as any;
+  try {
+    if (document.fullscreenElement) await keyboard?.lock?.(['Escape']);
+    else keyboard?.unlock?.();
+  } catch {
+    // Refused, as in some embedded frames: Esc leaves fullscreen and the lost mouse lock pauses the game.
+  }
+}
+document.addEventListener('fullscreenchange', keepEscapeInFullscreen);
 
 export async function toggleFullscreen(): Promise<void> {
   try {
@@ -99,8 +117,21 @@ export const menuScreens = createMainMenuDeck(gameSettings, {
   testRumble: () => playerInput.testRumble(),
 });
 runRecordBooks.remote().then(() => menuScreens.update());
-export const MOUSE_LOCK_HELP_NOTICE =
-  t('Arrows to look') + '    /    ' + t('Right-drag to aim') + '    /    M   ' + t('Retry mouse lock');
+/** The mouse lock help as last shown; its key names follow the player's bindings. */
+let mouseLockHelpNotice = '';
+
+/** Explains how to look and aim while the browser refuses to lock the mouse. */
+function describeMouseLockHelp(): string {
+  const hints: [string, string][] = [
+    [keyGroupLabel(LOOK_KEY_ACTIONS), t('Look')],
+    [actionKeyLabel('aim'), t('Aim down sights')],
+    [actionKeyLabel('lock'), t('Retry mouse lock')],
+  ];
+  return hints
+    .filter(([key]) => key !== NO_KEY_LABEL)
+    .map(([key, action]) => key + '   ' + action)
+    .join('    /    ');
+}
 export let mouseLockHelpShown: boolean = false;
 export let soundGesturePending: boolean = false;
 export const SOUND_GESTURE_NOTICE = t('Click or press {key} for sound', { key: 'Enter' });
@@ -166,7 +197,7 @@ export const playerInput = createGameInput(
       menuScreens.device(device);
       combatHud.device(device);
       if (device) {
-        combatHud.dismiss(MOUSE_LOCK_HELP_NOTICE);
+        combatHud.dismiss(mouseLockHelpNotice);
       } else {
         soundGesturePending = false;
         combatHud.dismiss(SOUND_GESTURE_NOTICE);
@@ -174,10 +205,11 @@ export const playerInput = createGameInput(
     },
     lock(locked: any, userRequested: any) {
       if (locked) {
-        combatHud.dismiss(MOUSE_LOCK_HELP_NOTICE);
+        combatHud.dismiss(mouseLockHelpNotice);
         mouseLockHelpShown = false;
       } else if (userRequested || !mouseLockHelpShown) {
-        combatHud.tell(MOUSE_LOCK_HELP_NOTICE, liveGame.time, 3.8);
+        mouseLockHelpNotice = describeMouseLockHelp();
+        combatHud.tell(mouseLockHelpNotice, liveGame.time, 3.8);
         mouseLockHelpShown = true;
       }
     },

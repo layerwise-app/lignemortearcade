@@ -10,6 +10,23 @@ export const pickAdjacentItem = (items: any[], current: any, step: number, noWra
 };
 export const TAG_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
+/** The nearest item straight above, below, left or right of `current` on screen, if there is one. */
+export function pickItemInDirection(items: any[], current: any, horizontal: boolean, step: number): any {
+  const from = current.getBoundingClientRect();
+  let nearest: any = null;
+  let nearestDistance = Infinity;
+  for (const item of items) {
+    const to = item.getBoundingClientRect();
+    const aligned = horizontal ? to.top < from.bottom && to.bottom > from.top : to.left < from.right && to.right > from.left;
+    const distance = (horizontal ? to.left - from.left : to.top - from.top) * step;
+    if (aligned && distance > 1 && distance < nearestDistance) {
+      nearest = item;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
 /** Drives the menu with gamepad keys: focus movement, tabs, sliders and the three-letter tag editor. */
 export function createMenuPadNavigation(menu: any, ui: any) {
   let tagEdit: any = null;
@@ -179,6 +196,14 @@ export function createMenuPadNavigation(menu: any, ui: any) {
       (horizontal && panel === 'settings' && focusables.includes(focused) && adjustControl(focused, step, repeat))
     )
       return;
+    // The key list is a grid, so it moves by position instead of in order.
+    if (focused?.matches('.key')) {
+      const keys = focusables.filter((control: any) => control.matches('.key'));
+      const nextKey = pickItemInDirection(keys, focused, horizontal, step);
+      if (nextKey) focusElement(nextKey);
+      else if (vertical) focusElement(step < 0 ? activeTab : elementById('defaults'));
+      return;
+    }
     if (horizontal && focused.id === 'difficulty') {
       if (!repeat) focused.click();
       return;

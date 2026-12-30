@@ -1,7 +1,8 @@
 import { RENDER_QUALITY_TIERS } from './render-quality-governor';
 import { createArcadeScoreHud, projectSlopeToHudOffsetX } from './arcade-score-hud';
 import { WEAPON_HUD_TITLES, cacheHudText, createStationSignalsHud, formatKillCount } from './station-signals-hud';
-import { PAD_BUTTON_LABELS } from './gamepad-input-controller';
+import { type KeyAction, actionKeyLabel, onControlLabelsChange } from './key-bindings';
+import { padButtonLabels } from './pad-button-labels';
 import { t, tn, tx } from '../i18n';
 
 /** Turns presented frames into a frames-per-second reading roughly every 0.8 s. */
@@ -60,13 +61,13 @@ export const formatRecordingClock = (seconds: number): string =>
   ':' +
   padHudTwoDigits(Math.floor(seconds) % 60);
 
-/** Interaction prompts: [keyboard key, label]. */
-export const INTERACTION_PROMPTS: Record<string, string[]> = {
-  ammo: ['E', t('Take ammo and a flare')],
-  health: ['E', t('First aid')],
-  extract: ['E', t('Extract')],
-  mantle: [tx('key', 'Space'), t('Climb')],
-  empty: ['R', t('Reload')],
+/** Interaction prompts: [key action, pad button, label]. */
+export const INTERACTION_PROMPTS: Record<string, [KeyAction, string, string]> = {
+  ammo: ['use', 'x', t('Take ammo and a flare')],
+  health: ['use', 'x', t('First aid')],
+  extract: ['use', 'x', t('Extract')],
+  mantle: ['jump', 'a', t('Climb')],
+  empty: ['reload', 'x', t('Reload')],
 };
 
 /** Texts the HUD shows every frame, translated once per value. */
@@ -95,7 +96,7 @@ export function createCombatHudOverlay(books: any, viewport: any) {
     <div id="wave"><span id="phase"></span><span id="remaining"></span></div>
     <div id="vitals">
       <div id="line"><b id="cross"></b><span id="health"></span><div class="meters"><i id="life"></i><i id="stamina"></i></div></div>
-      <div id="equipment"><kbd>G</kbd><b id="fuses"></b> <span id="flare"></span></div>
+      <div id="equipment"><kbd></kbd><b id="fuses"></b> <span id="flare"></span></div>
     </div>
     <div id="arms"><div id="weapon"></div><div id="magazine"><b id="ammo"></b><span id="reserve"></span></div><i id="rounds"></i></div>
     <div id="prompt"><kbd id="use"></kbd><span id="context"></span></div>
@@ -133,22 +134,26 @@ export function createCombatHudOverlay(books: any, viewport: any) {
     usingTouch
       ? t('Swap weapons or tap Supply at an amber crate')
       : t('Empty  ·  {switchKey} Switch  ·  {useKey} at amber crate', {
-          switchKey: padLabels?.y || 'Q',
-          useKey: padLabels?.x || 'E',
+          switchKey: padLabels?.y || actionKeyLabel('swap'),
+          useKey: padLabels?.x || actionKeyLabel('use'),
         });
 
+  /** The empty-magazine hint as last shown, to update it when its key names change. */
+  let shownEmptyHint = '';
+  let currentDevice: any = '';
+
   function setDevice(device: any): void {
-    const showingEmptyHint = noticeText === emptyHint();
-    padLabels = PAD_BUTTON_LABELS[device];
+    currentDevice = device;
+    padLabels = padButtonLabels(device);
     usingTouch = device === 'touch';
-    if (showingEmptyHint) {
-      noticeText = emptyHint();
-    }
+    if (noticeText && noticeText === shownEmptyHint) noticeText = shownEmptyHint = emptyHint();
     shownPrompt = null;
-    setHudText(byId.equipment.firstElementChild, padLabels?.lb || 'G');
-    setHudText(hud.querySelector('#pot kbd'), padLabels?.rb || 'B');
+    setHudText(byId.equipment.firstElementChild, padLabels?.lb || actionKeyLabel('flare'));
+    setHudText(hud.querySelector('#pot kbd'), padLabels?.rb || actionKeyLabel('bank'));
     signals.device(padLabels, usingTouch);
   }
+  setDevice(currentDevice);
+  onControlLabelsChange(() => setDevice(currentDevice));
 
   function init(): void {
     scorePanel.reset();
@@ -199,7 +204,8 @@ export function createCombatHudOverlay(books: any, viewport: any) {
         tell(formatWaveNumber(state.wave), time, 1.67);
       }
       if (event.type === 'dry' && state.reserve === 0) {
-        tell(emptyHint(), time, 2.2);
+        shownEmptyHint = emptyHint();
+        tell(shownEmptyHint, time, 2.2);
       }
       if (event.type === 'hit') {
         lastHit = event;
@@ -269,11 +275,9 @@ export function createCombatHudOverlay(books: any, viewport: any) {
       shownPrompt = promptKey;
       byId.prompt.hidden = !promptKey;
       byId.use.hidden = !actionPrompt;
-      setHudText(
-        byId.use,
-        padLabels ? (actionPrompt === 'mantle' ? padLabels.a : padLabels.x) : INTERACTION_PROMPTS[actionPrompt]?.[0] || '',
-      );
-      setHudText(byId.context, INTERACTION_PROMPTS[actionPrompt]?.[1] || t('Reloading'));
+      const interaction = INTERACTION_PROMPTS[actionPrompt];
+      setHudText(byId.use, interaction ? (padLabels ? padLabels[interaction[1]] : actionKeyLabel(interaction[0])) : '');
+      setHudText(byId.context, interaction?.[2] || t('Reloading'));
     }
     byId.notice.hidden = time > noticeUntil || !noticeText;
     if (!byId.notice.hidden) {

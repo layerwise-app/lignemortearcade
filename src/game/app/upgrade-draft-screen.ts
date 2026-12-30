@@ -1,6 +1,8 @@
 import { ARCADE_PERKS } from '../core/arcade-perks-combo-scoring';
 import { formatScoreNumber } from './arcade-score-hud';
 import { applyBindingCaptions } from './gamepad-input-controller';
+import { onControlLabelsChange } from './key-bindings';
+import { padButtonLabels } from './pad-button-labels';
 import { t, tx } from '../i18n';
 
 /** SVG path data of the upgrade ticket icons, by perk icon name. */
@@ -37,7 +39,7 @@ export function renderUpgradeTicket(game: any, perkId: string, slot: number): st
     perkId === 'credit'
       ? t('Secure {points} points immediately.', { points: formatScoreNumber(1e3 * wave) })
       : perkId === 'charge'
-        ? t('Store a full Overdrive charge. Press {key} to use it.', { key: '<span data-binding="T">T</span>' })
+        ? t('Store a full Overdrive charge. Press {key} to use it.', { key: '<span data-binding="overdrive"></span>' })
         : perk.desc;
   return (
     '<button data-ticket="' +
@@ -149,6 +151,9 @@ export function createUpgradeDraftScreen(parent: any, actions: any) {
       tickets[(focused + direction + 3) % 3].focus();
     }
   }
+  onControlLabelsChange(() => {
+    if (!section.hidden) setDevice(padButtonLabels(document.body.dataset.pad));
+  });
   return {
     show: show,
     key: key,

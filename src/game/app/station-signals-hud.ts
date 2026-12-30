@@ -1,6 +1,8 @@
 import { ARCADE_PERKS } from '../core/arcade-perks-combo-scoring';
 import { MOVING_TRAIN_TRACK_X, TRAIN_COACH_HALF_WIDTH } from '../core/train-glass-station-fire';
 import { formatNumber, t, tn, tx } from '../i18n';
+import { type KeyAction, actionKeyLabel } from './key-bindings';
+import { shortPadLabel } from './pad-button-labels';
 
 /**
  * Wraps a formatter of one small whole number (seconds, metres, a kill count) so each value is
@@ -118,8 +120,8 @@ export function createStationSignalsHud(hudRoot: any) {
       <s><i></i></s></div>
     <div id="inspector" hidden><span>Le Contrôleur</span><b></b><s><i></i></s><s><i></i></s></div>
     <div id="commands" hidden>
-      <div id="drive"><kbd>T</kbd><span>${t('Overdrive')}</span><b></b><s><i></i></s></div>
-      <div id="chance"><kbd>Y</kbd><span>${t('Roulette')}</span><b></b><s><i></i></s></div>
+      <div id="drive"><kbd></kbd><span>${t('Overdrive')}</span><b></b><s><i></i></s></div>
+      <div id="chance"><kbd></kbd><span>${t('Roulette')}</span><b></b><s><i></i></s></div>
     </div>
     <div id="alarms" hidden>
       <svg viewBox="0 0 68 26" aria-hidden="true"><path d="M2 14 34 2 66 14 34 9Z M15 22 34 14 53 22 34 20Z"/></svg>
@@ -152,20 +154,31 @@ export function createStationSignalsHud(hudRoot: any) {
   let shownCharge = -1;
   let seenArcade: any = null;
   let usingGamepad = false;
-  let usingTouch = false;
   let departKills = -1;
   let departScore = -1;
   let departSummary = '';
-  const overdriveHint = (): string =>
-    usingTouch ? t('Tap Overdrive') : usingGamepad ? t('D-pad ↑ for Overdrive') : t('Press T for Overdrive');
+  /** Captions of the command keys, kept because the HUD writes them every frame. */
+  let overdriveKey = '';
+  let rouletteKey = '';
+  let nextWeaponKey = '';
+  let weaponKeys: string[] = [];
+  /** The Overdrive hint for the current device, and the one last stamped. */
+  let overdriveHint = '';
+  let stampedHint = '';
 
   function setDevice(padLabels: any, touch: boolean = false): void {
-    const showingOverdriveHint = byId.stamped.textContent === overdriveHint();
     usingGamepad = !!padLabels;
-    usingTouch = touch;
-    setSignalText(drive.firstElementChild, usingGamepad ? '↑' : 'T');
-    if (showingOverdriveHint) {
-      setSignalText(byId.stamped, overdriveHint());
+    overdriveKey = padLabels ? shortPadLabel(padLabels, 'up') : actionKeyLabel('overdrive');
+    rouletteKey = padLabels ? shortPadLabel(padLabels, 'down') : actionKeyLabel('roulette');
+    nextWeaponKey = padLabels ? shortPadLabel(padLabels, 'right') : '';
+    weaponKeys = [1, 2, 3, 4].map((slot) => actionKeyLabel(('weapon' + slot) as KeyAction));
+    overdriveHint = touch
+      ? t('Tap Overdrive')
+      : t('Press {key} for Overdrive', { key: padLabels?.up || actionKeyLabel('overdrive') });
+    setSignalText(drive.firstElementChild, overdriveKey);
+    if (stampedHint && byId.stamped.textContent === stampedHint) {
+      stampedHint = overdriveHint;
+      setSignalText(byId.stamped, overdriveHint);
     }
   }
 
@@ -216,7 +229,8 @@ export function createStationSignalsHud(hudRoot: any) {
         stamp(time, t('Overdrive  /  +35% damage'));
       }
       if (event.type === 'charged') {
-        stamp(time, overdriveHint(), 2.4);
+        stampedHint = overdriveHint;
+        stamp(time, overdriveHint, 2.4);
       }
       if (event.type === 'armor' && (event.broken || time - lastArmorBreakTime > 0.52)) {
         if (event.broken) {
@@ -392,13 +406,13 @@ export function createStationSignalsHud(hudRoot: any) {
       if (roulette) {
         setSignalText(
           chance.firstElementChild,
-          usingGamepad ? (game.weapon.weapon === roulette.weapon ? '✓' : '→') : roulette.slot,
+          usingGamepad ? (game.weapon.weapon === roulette.weapon ? '✓' : nextWeaponKey) : weaponKeys[roulette.slot - 1],
         );
         setSignalText(chance.children[1], WEAPON_SHORT_CODES[roulette.weapon] + '   ' + roulette.kills + '/3');
         setSignalText(chance.children[2], formatCompactSeconds(ceilCountdownSeconds(roulette.remaining)));
         setMeterScaleX(chanceFill, roulette.remaining / 10);
       } else {
-        setSignalText(chance.firstElementChild, usingGamepad ? '↓' : 'Y');
+        setSignalText(chance.firstElementChild, rouletteKey);
         setSignalText(chance.children[1], t('Roulette'));
         setSignalText(chance.children[2], cooldown ? formatCompactSeconds(ceilCountdownSeconds(cooldown)) : '');
         setMeterScaleX(chanceFill, cooldown ? 1 - cooldown / 10 : 0);
