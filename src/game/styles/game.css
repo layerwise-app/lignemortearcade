@@ -265,28 +265,35 @@ body:not(.boot) #poster {
 .score-comparison span:empty {
   display: none;
 }
-#initials {
+#playerName {
   display: flex;
-  gap: 0.81em;
+  flex-wrap: wrap;
+  gap: 0.4em 0.81em;
   align-items: center;
   font-size: 1.04em;
   margin-top: 1.19em;
   letter-spacing: 0.11em;
 }
-#initials input {
+#playerName input {
   font: 500 1.11em/1.5 var(--mono);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   padding: 0.09em 0.41em;
   border: 1px solid #f1e4c795;
   background: #080b09b0;
   text-align: center;
-  text-indent: 0.16em;
+  text-indent: 0.06em;
   color: var(--gold);
-  width: 3.98em;
+  /* Twelve characters, the longest name. */
+  width: calc(12 * (1ch + 0.06em) + 1.1em);
+  min-width: 0;
   border-radius: 0;
   text-transform: uppercase;
 }
+/* On its own line, which keeps its height while the text is empty. */
 #standing {
+  order: 1;
+  flex-basis: 100%;
+  min-height: 1.22em;
   font: 500 0.72em/1.22 var(--mono);
   letter-spacing: 0.027em;
   color: #d5d3c3;
@@ -439,7 +446,7 @@ body:not(.boot) #poster {
   #deck.run-summary #status {
     font-size: min(11.3vh, 15.3vw);
   }
-  #deck #initials {
+  #deck #playerName {
     font-size: 0.991em;
     gap: 0.51em;
   }
@@ -451,7 +458,7 @@ body:not(.boot) #poster {
   #deck.run-summary .final-grade {
     font-size: min(0.83em, 3.45vw);
   }
-  #deck.run-summary #initials {
+  #deck.run-summary #playerName {
     font-size: clamp(12px, 3.54vw, 0.99em);
     gap: 0.52em;
   }
@@ -467,7 +474,7 @@ body:not(.boot) #poster {
     margin: 0.65em 0 0.84em;
     padding-top: 0.45em;
   }
-  #deck.run-summary #initials {
+  #deck.run-summary #playerName {
     margin-top: 0.76em;
   }
   #deck.run-summary .mark {
@@ -4098,7 +4105,7 @@ footer svg {
   overscroll-behavior: none;
 }
 @media (any-pointer: coarse) {
-  #initials #tag {
+  #playerName #tag {
     font-size: max(16px, 1.11em);
     scroll-margin-block: 2em;
   }
@@ -4834,7 +4841,7 @@ body[data-input="touch"] #padConnect {
 .touch-device #deck #drawer:has(.controls) {
   width: 100%;
 }
-.touch-device #initials #tag {
+.touch-device #playerName #tag {
   font-size: 18px;
 }
 .touch-device #deck #journeys button {
@@ -5059,12 +5066,12 @@ body[data-input="touch"] #padConnect {
     font-size: 11px;
     white-space: normal;
   }
-  .touch-device #deck #home #initials {
+  .touch-device #deck #home #playerName {
     gap: 8px;
     font-size: 13px;
     flex-wrap: wrap;
   }
-  .touch-device #deck #home #initials button {
+  .touch-device #deck #home #playerName button {
     min-height: 38px;
   }
   .touch-device #deck #home #choices:has(#watchRun:not([hidden])) {

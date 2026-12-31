@@ -92,7 +92,7 @@ fn tracedField(hitPoint:vec3f,anchor:vec3f,i:i32,blur:f32)->vec3f{
       let f=F.failures[j];
       let q=lampOffset(f,samplePoint);
       let size=f.center.w+.071+min(.42,tHit*.026);
-      light*=mix(.028,1.,smoothstep(.267,1.,dot(q,q)/square(size)));
+      light*=mix(max(.028,lampRemainder(f)),1.,smoothstep(.267,1.,dot(q,q)/square(size)));
     }
   }
   return light;

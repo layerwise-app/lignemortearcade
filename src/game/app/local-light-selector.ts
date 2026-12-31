@@ -49,7 +49,7 @@ export class LocalLightSelector {
     for (const entry of this.list) {
       const { l: light, i: index } = entry;
       entry.value = 0;
-      if (!budget || frame.fixtures.down[index]) continue;
+      if (!budget || frame.fixtures.down[index] || !frame.flames.gain[index]) continue;
       const dx = light.p[0] - eyeX;
       const dy = light.p[1] - eyeY;
       const dz = light.p[2] - eyeZ;

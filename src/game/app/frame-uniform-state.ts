@@ -14,6 +14,7 @@ import { clampSim } from '../core/sim-math-box-colliders';
 import { STATION_FLOOR_ELLIPSE_ZONES } from '../core/station-layout-collision';
 import { ViewmodelBodySway, getViewmodelFieldOfView } from '../core/weapon-viewmodel-pose';
 import { BROKEN_LIGHT_UNIFORM_FLOATS, BrokenStationLights } from '../core/broken-station-light-fixtures';
+import { SUPPLY_LAMP_UNIFORM_FLOATS, SupplyCrateLamps } from './supply-crate-lamps';
 import { WaterSplashTracker } from './reflection-probes-water-splashes';
 import { sampleTitleTourView, temporalJitterOffset } from './title-flyby-jitter';
 import { RENDER_QUALITY_TIERS, stepCountForRenderRate } from './render-quality-governor';
@@ -473,6 +474,7 @@ export class FrameUniformState {
   declare cover: VisorCoverState;
   declare sensor: SensorMotionSampler;
   declare fixtures: any;
+  declare crateLamps: SupplyCrateLamps;
   declare values: Float32Array;
   declare wakes: any[];
   declare puddles: any;
@@ -544,7 +546,8 @@ export class FrameUniformState {
     this.cover = new VisorCoverState();
     this.sensor = new SensorMotionSampler();
     this.fixtures = new BrokenStationLights(scene);
-    this.values = new Float32Array(FRAME_FIXTURES_OFFSET + BROKEN_LIGHT_UNIFORM_FLOATS);
+    this.crateLamps = new SupplyCrateLamps(scene);
+    this.values = new Float32Array(FRAME_FIXTURES_OFFSET + BROKEN_LIGHT_UNIFORM_FLOATS + SUPPLY_LAMP_UNIFORM_FLOATS);
     this.wakes = [];
     this.puddles = new WaterSplashTracker();
     this.flames = new StationFireSet(scene);
@@ -802,6 +805,8 @@ export class FrameUniformState {
     const fixtures = this.fixtures;
     fixtures.hit(isTitle ? [] : state.events, state.time);
     fixtures.advance(isTitle ? null : state);
+    const crateLamps = this.crateLamps;
+    crateLamps.update(isTitle ? null : state, dt, this.flames.gain);
     this.shadowSetup(camera, forward, values);
     const airShadowQuality =
       options.airShadows === false || values[164] <= 0 || options.debug ? 0 : lighting < 2 ? 1 : 2;
@@ -809,8 +814,11 @@ export class FrameUniformState {
     values[FRAME_SMOKE_OFFSET + 3] = this.daylight;
     values[147] *= this.daylight ** 1.21;
     if (options.temporal) this.motionHistory.write(values, FRAME_MOTION_HISTORY_OFFSET, this, weapon, viewModel, mode);
-    const fixturesChanged = fixtures.written !== fixtures.revision;
-    if (fixturesChanged) fixtures.write(values, FRAME_FIXTURES_OFFSET);
+    const fixturesChanged = fixtures.written !== fixtures.revision || crateLamps.written !== crateLamps.revision;
+    if (fixturesChanged) {
+      fixtures.write(values, FRAME_FIXTURES_OFFSET);
+      crateLamps.write(values, FRAME_FIXTURES_OFFSET, fixtures.broken.length);
+    }
     this.rays?.prepare(values, options, size);
     this.gpu.q.writeBuffer(this.uniform, 0, values, 0, fixturesChanged ? values.length : FRAME_FIXTURES_OFFSET);
     this.index++;

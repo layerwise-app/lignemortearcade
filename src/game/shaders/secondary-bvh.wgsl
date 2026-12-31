@@ -103,7 +103,7 @@ fn raySurface(hit:Intersection,d:vec3f,level:f32,chart:bool)->MaterialHit{
     for(var j=0u;j<u32(F.switchboard.x);j++){
       let f=F.failures[j];
       let q=lampOffset(f,p);
-      if(dot(q,q)<square(f.center.w+.009)){glow=0.;break;}
+      if(dot(q,q)<square(f.center.w+.009)){glow*=lampRemainder(f);break;}
     }
   }
   return MaterialHit(normal,c0*(1.-.45*m.circuit.z),gi,glow);

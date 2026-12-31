@@ -345,6 +345,12 @@ fn shadeStone(v:Surface,mobile:bool)->GBuffer {
       let f=F.failures[i];
       let d=lampOffset(f,p);
       if(dot(d,d)>square(f.center.w+.009)){continue;}
+      if(f.point.w==SUPPLY_LAMP){
+        // The strip keeps its tinted cover; the label is only backlit.
+        if(style==11){base*=mix(.24,1.,f.point.x);}
+        emit*=f.point.x;
+        break;
+      }
       if(f.point.w<=-1.){
         // Phosphor decays along the whole glass envelope. The overheated
         // cathode flicks once more at the end of the tube.

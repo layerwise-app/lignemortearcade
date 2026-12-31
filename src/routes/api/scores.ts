@@ -9,6 +9,7 @@ import {
   isValidReplayBuffer,
   isValidUtcDay
 } from '~/game/core/daily-challenge-replay-codec';
+import { playerNameOrDefault } from '~/game/player-name';
 
 // The station high-score board the game reads and posts to.
 // GET  /api/scores[?day=YYYY-MM-DD] -> { protocol, day?, scores: top ten }
@@ -80,11 +81,7 @@ export const Route = createFileRoute('/api/scores')({
         if (replay.byteLength > REPLAY_MAX_BYTES)
           return new Response('Replay too large', { status: 413 });
 
-        const name = (request.headers.get('X-Player') || '')
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, '')
-          .slice(0, 3)
-          .padEnd(3, 'A');
+        const name = playerNameOrDefault(request.headers.get('X-Player'));
         const level = request.headers.get('X-Level');
         const difficulty = level === 'hard' && !day ? 'hard' : 'normal';
         const total = count(request.headers.get('X-Expected'), 1e12);

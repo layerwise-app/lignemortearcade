@@ -2,6 +2,7 @@ import { TROPHY_ICON_SVG, formatScoreNumber, isPracticeRun } from './arcade-scor
 import { REPLAY_MAX_BYTES, createReplayRecorder, dailyChallengeBonusForDay, formatUtcDay } from '../core/daily-challenge-replay-codec';
 import { applyBindingCaptions } from './gamepad-input-controller';
 import type { KeyAction } from './key-bindings';
+import { DEFAULT_PLAYER_NAME, PLAYER_NAME_MAX_LENGTH, playerNameOrDefault, sanitizePlayerName } from '../player-name';
 import { formatNumber, t, tx } from '../i18n';
 
 /** The letter that marks a Hard mode run in the tables; the caption below them explains it. */
@@ -30,15 +31,6 @@ interface PendingScoreEntry {
   posting?: boolean;
   posted?: boolean;
 }
-
-/** Keeps letters and digits only, upper-cased, at most three characters. */
-export const sanitizeScoreInitials = (text: any): string =>
-  String(text || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 3);
-
-export const padScoreInitials = (text: any): string => sanitizeScoreInitials(text).padEnd(3, 'A');
 
 /** Sort order of the tables: highest total, then combo, then wave. */
 export const compareScoreRecords = (first: ScoreRecord, second: ScoreRecord): number =>
@@ -89,7 +81,7 @@ export const renderScoreTableHtml = (
     '"><td>' +
     padTwoDigitsArcadeScore(index + 1) +
     '</td><td>' +
-    padScoreInitials(name) +
+    playerNameOrDefault(name) +
     (difficulty === 'hard' ? '<i>' + HARD_MODE_MARK + '</i>' : '') +
     '</td><td>' +
     padTwoDigitsArcadeScore(wave) +
@@ -100,7 +92,7 @@ export const renderScoreTableHtml = (
     '</td></tr>';
   return (
     '<table class="ranks"><thead><tr><th>#</th><th>' +
-    tx('score table column, player initials', 'ID') +
+    tx('score table column', 'Name') +
     '</th><th>' +
     tx('score table column', 'Wave') +
     '</th><th>' +
@@ -215,7 +207,7 @@ export function createArcadeScoreKeeper(storage?: any) {
  * storage, the station table fetched from the server, the result panel shown
  * after a run and the posting of a verified replay.
  */
-export function createHighScoreBoard(storage?: any, day: string | null = null, defaultName: string = 'AAA') {
+export function createHighScoreBoard(storage?: any, day: string | null = null, defaultName: string = DEFAULT_PLAYER_NAME) {
   const storageKey = 'ligne-morte.arcade.1' + (day ? '.' + day : '');
   const scoresUrl = '/api/scores' + (day ? '?day=' + day : '');
   const dailyOffer = day ? dailyChallengeBonusForDay(day) : null;
@@ -229,7 +221,7 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
   const stored = readStored();
   const unsavedRows = new WeakSet<ScoreRecord>();
   let records: ScoreRecord[] = normalizeScoreRecords(stored?.records);
-  let playerName: string = padScoreInitials(stored?.name || defaultName);
+  let playerName: string = playerNameOrDefault(stored?.name || defaultName);
   let stationScores: ScoreRecord[] | null = null;
   let currentEntry: PendingScoreEntry | null = null;
   let replay: any = null;
@@ -418,7 +410,7 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
     render();
     fetchStationBoard();
   }
-  /** Fills the end-of-run panel: score, comparison with the bests, and the initials and post controls. */
+  /** Fills the end-of-run panel: score, comparison with the bests, and the name and post controls. */
   function result(panel: any, game: any, final: any): void {
     const score = game.score;
     const entry: any = currentEntry;
@@ -471,21 +463,23 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
     };
     refreshResult();
     if (!final || !entry || score.total <= 0) return;
-    const initialsRow = document.createElement('div');
-    initialsRow.id = 'initials';
-    initialsRow.innerHTML =
+    const nameRow = document.createElement('div');
+    nameRow.id = 'playerName';
+    nameRow.innerHTML =
       '<label for="tag">' +
-      t('Initials') +
-      '</label><input id="tag" type="text" maxlength="3" spellcheck="false" aria-label="' +
-      t('Score initials') +
+      t('Name') +
+      '</label><input id="tag" type="text" maxlength="' +
+      PLAYER_NAME_MAX_LENGTH +
+      '" spellcheck="false" aria-label="' +
+      t('Name on the high score table') +
       '" autocomplete="off"><span id="standing" role="status"></span><button id="submitScore" title="' +
-      t('Verify this game replay on this server and post your initials and score') +
+      t('Verify this game replay on this server and post your name and score') +
       '">' +
       t('Post score') +
       '</button>';
-    const initialsInput: any = initialsRow.querySelector('input');
-    const standing: any = initialsRow.querySelector('span');
-    postButton = initialsRow.querySelector('button');
+    const nameInput: any = nameRow.querySelector('input');
+    const standing: any = nameRow.querySelector('span');
+    postButton = nameRow.querySelector('button');
     const showStanding = (): void => {
       const rankText =
         entry.rank > 10
@@ -498,29 +492,41 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
         : rankText;
     };
     showStanding();
-    initialsInput.value = playerName;
-    initialsInput.onfocus = () => initialsInput.select();
-    initialsInput.oninput = () => {
-      initialsInput.value = sanitizeScoreInitials(initialsInput.value);
-      entry.row.name = playerName = padScoreInitials(initialsInput.value);
+    nameInput.value = playerName;
+    nameInput.onfocus = () => nameInput.select();
+    const readName = (): void => {
+      // Rewriting the text moves the caret to the end, so put it back after what was typed.
+      const typed = nameInput.value;
+      const name = sanitizePlayerName(typed);
+      if (name !== typed) {
+        const caret = sanitizePlayerName(typed.slice(0, nameInput.selectionStart)).length;
+        nameInput.value = name;
+        nameInput.setSelectionRange(caret, caret);
+      }
+      entry.row.name = playerName = playerNameOrDefault(nameInput.value);
       syncRecords(entry);
       showStanding();
     };
-    initialsInput.onblur = () => {
-      initialsInput.value = playerName;
+    // An input method owns the text until it is done composing.
+    nameInput.oninput = (event: InputEvent) => {
+      if (!event.isComposing) readName();
     };
-    initialsInput.onkeydown = (event: KeyboardEvent) => {
+    nameInput.addEventListener('compositionend', readName);
+    nameInput.onblur = () => {
+      nameInput.value = playerName;
+    };
+    nameInput.onkeydown = (event: KeyboardEvent) => {
       event.stopPropagation();
       if (event.key === 'Enter' || event.key === 'Escape') event.preventDefault();
     };
-    initialsInput.onkeyup = (event: KeyboardEvent) => {
+    nameInput.onkeyup = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== 'Escape') return;
-      initialsInput.blur();
+      nameInput.blur();
       if (event.key === 'Enter' && !postButton.hidden) postButton.focus();
     };
     postButton.onclick = async () => {
       if (entry.posting || entry.posted || currentEntry !== entry || !replay?.complete || postButton.hidden) return;
-      initialsInput.disabled = postButton.disabled = entry.posting = true;
+      nameInput.disabled = postButton.disabled = entry.posting = true;
       postButton.textContent = t('Checking…');
       standing.textContent = '';
       let failureText = t('Offline');
@@ -558,19 +564,19 @@ export function createHighScoreBoard(storage?: any, day: string | null = null, d
         postButton.textContent =
           payload.rank <= 10 ? t('Station #{rank}', { rank: padTwoDigitsArcadeScore(payload.rank) }) : t('Station >10');
         postButton.title = payload.rank <= 10 ? t('Verified station score') : t('Verified outside the station top ten');
-        if (postedRow && postedRow.name !== entry.row.name) standing.textContent = t('Posted as {name}', { name: padScoreInitials(postedRow.name) });
+        if (postedRow && postedRow.name !== entry.row.name) standing.textContent = t('Posted as {name}', { name: playerNameOrDefault(postedRow.name) });
         else showStanding();
         refreshList?.();
       } catch {
         if (currentEntry !== entry) return;
         standing.textContent = failureText;
-        initialsInput.disabled = postButton.disabled = false;
+        nameInput.disabled = postButton.disabled = false;
         postButton.textContent = t('Retry post');
       } finally {
         entry.posting = false;
       }
     };
-    panel.appendChild(initialsRow);
+    panel.appendChild(nameRow);
     refreshResult();
     if (stationScores === null || stationStale) fetchStationBoard();
   }

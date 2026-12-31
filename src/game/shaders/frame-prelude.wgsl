@@ -59,7 +59,7 @@ struct Frame {
   headlamps: mat4x4f,
   paths: vec4f,         // mirror toggle, bounce source count, remaining fraction, patch visibility
   switchboard: vec4f,
-  failures: array<Failure,48>,
+  failures: array<Failure,55>, // 48 fixtures, then the 7 supply crates that are not fully lit
 }
 @group(0) @binding(0) var<uniform> F:Frame;
 @group(0) @binding(1) var linearClamp:sampler;
@@ -81,6 +81,12 @@ fn circuit(level:f32)->f32{
 fn lampOffset(f:Failure,p:vec3f)->vec3f {
   let q=p-f.center.xyz;
   return q-f.axis.xyz*clamp(dot(q,f.axis.xyz)*f.axis.w,-1.,1.);
+}
+// A supply crate with nothing to give is dimmed, not broken. Its stamp
+// tells it apart from a failed fixture and point.x holds its level.
+const SUPPLY_LAMP=-.25;
+fn lampRemainder(f:Failure)->f32 {
+  return select(0.,f.point.x,f.point.w==SUPPLY_LAMP);
 }
 fn flareRadiance(p:vec3f)->vec3f {
   let t=F.burst.w;

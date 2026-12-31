@@ -202,6 +202,7 @@ export class StationFrameRenderer {
   declare downMaps: GPUBindGroup[][];
   declare finalMaps: GPUBindGroup[];
   declare powerRevision: any;
+  declare crateRevision: number;
   declare daylight: any;
   declare shutterActive: any;
 
@@ -538,6 +539,7 @@ export class StationFrameRenderer {
     this.objects.reset();
     this.frame.cover.clear();
     this.frame.fixtures.clear();
+    this.frame.crateLamps.reset();
     this.frame.smoke.reset();
     this.frame.burst = null;
     this.frame.wakes.length = 0;
@@ -742,7 +744,18 @@ export class StationFrameRenderer {
       for (const breakage of broken)
         this.bulbs[breakage.fixture.source * 16 + 14] = breakage.cold ? -100 : breakage.time;
     }
-    if (frame.fireUpdate || powerChanged) {
+    const crateLamps = frame.crateLamps;
+    const cratesChanged = this.crateRevision !== crateLamps.revision;
+    if (cratesChanged || powerChanged) {
+      this.crateRevision = crateLamps.revision;
+      for (const { source, level } of crateLamps.list) {
+        // A gain of zero means "no gain" to the shaders, so a dark crate is switched off, without a break arc.
+        this.bulbs[source * 16 + 13] = level ? 0 : 1;
+        this.bulbs[source * 16 + 14] = -100;
+        this.bulbs[source * 16 + 15] = level;
+      }
+    }
+    if (frame.fireUpdate || powerChanged || cratesChanged) {
       for (const { source: source, gain: gain } of frame.flames.list) this.bulbs[source * 16 + 15] = gain;
       gpu.q.writeBuffer(this.lightBuffer, 0, this.bulbs);
     }

@@ -8,7 +8,7 @@ export const fr: Dictionary = {
   'Finish an Arcade run to set your first score.': 'Terminez une partie Arcade pour établir votre premier score.',
   'Post a score after a Daily challenge to claim it.': 'Publiez un score après un Défi du jour pour vous en emparer.',
   'Post a score after an Arcade run to claim it.': 'Publiez un score après une partie Arcade pour vous en emparer.',
-  'score table column, player initials::ID': 'Nom',
+  'score table column::Name': 'Nom',
   'score table column::Wave': 'Vague',
   'score table column::Combo': 'Combo',
   'score table column::Score': 'Score',
@@ -43,10 +43,9 @@ export const fr: Dictionary = {
   'Unbanked {points}': 'Non encaissé {points}',
   'daily challenge::Daily': 'Quotidien',
   'Station best {points}': 'Record de la station {points}',
-  Initials: 'Initiales',
-  'Score initials': 'Initiales associées au score',
-  'Verify this game replay on this server and post your initials and score':
-    'Faire vérifier le replay de cette partie par le serveur, puis publier vos initiales et votre score',
+  'Name': 'Nom',
+  'Name on the high score table': 'Nom dans le tableau des scores',
+  'Verify this game replay on this server and post your name and score': 'Faire vérifier le replay de cette partie par le serveur, puis publier votre nom et votre score',
   'Post score': 'Publier',
   'Outside top 10': 'Hors top 10',
   '#{rank} personal': 'N°\u202f{rank} perso',
@@ -489,8 +488,8 @@ export const fr: Dictionary = {
     'Utilisez toute la moitié gauche pour vous déplacer et la droite pour regarder. Paramètres → Tactile permet de régler le tir auto, la sensibilité et l’opacité des boutons.',
   Touch: 'Tactile',
   Keyboard: 'Clavier',
-  'Adjust the sticks and optional vibration in Settings. Select your initials to edit them with the D-pad.':
-    'Réglez les sticks et les vibrations, facultatives, dans Paramètres. Sélectionnez vos initiales pour les modifier avec la croix directionnelle.',
+  'Adjust the sticks and optional vibration in Settings. Select your name to edit it with the D-pad.':
+    'Réglez les sticks et les vibrations, facultatives, dans Paramètres. Sélectionnez votre nom pour le modifier avec la croix directionnelle.',
   Unmute: 'Rétablir le son',
   'Exit fullscreen': 'Quitter le plein écran',
   'Performance mode uses a fixed light budget': 'Le mode Performance utilise un budget d’éclairage fixe',

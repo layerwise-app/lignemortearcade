@@ -428,7 +428,7 @@ export function createMainMenuDeck(preferences: any, host: any) {
     setMenuText(
       'caption',
       forPad
-        ? t('Adjust the sticks and optional vibration in Settings. Select your initials to edit them with the D-pad.')
+        ? t('Adjust the sticks and optional vibration in Settings. Select your name to edit it with the D-pad.')
         : t('Change any key under Settings → Keys. Without mouse lock, use {keys} or middle-drag to look. Amber marks ammo and green marks first aid.', { keys: keyGroupLabel(LOOK_KEY_ACTIONS) }),
     );
   }

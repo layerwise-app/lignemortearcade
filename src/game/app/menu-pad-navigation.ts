@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { PLAYER_NAME_MAX_LENGTH } from '../player-name';
 
 export const elementById = (id: string): any => document.getElementById(id);
 /** True when the element exists, is enabled and is laid out. */
@@ -8,7 +9,9 @@ export const pickAdjacentItem = (items: any[], current: any, step: number, noWra
   const index = items.indexOf(current);
   return index < 0 ? items[0] : (items[index + step] ?? (noWrap ? current : items[step > 0 ? 0 : items.length - 1]));
 };
-export const TAG_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+/** Shown for an unused place while a gamepad edits the name; the name leaves it out. */
+const TAG_BLANK = '·';
+export const TAG_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' + TAG_BLANK;
 
 /** The nearest item straight above, below, left or right of `current` on screen, if there is one. */
 export function pickItemInDirection(items: any[], current: any, horizontal: boolean, step: number): any {
@@ -27,7 +30,7 @@ export function pickItemInDirection(items: any[], current: any, horizontal: bool
   return nearest;
 }
 
-/** Drives the menu with gamepad keys: focus movement, tabs, sliders and the three-letter tag editor. */
+/** Drives the menu with gamepad keys: focus movement, tabs, sliders and the name editor. */
 export function createMenuPadNavigation(menu: any, ui: any) {
   let tagEdit: any = null;
 
@@ -64,12 +67,12 @@ export function createMenuPadNavigation(menu: any, ui: any) {
         const index = tagEdit.index;
         const letter = TAG_ALPHABET[(TAG_ALPHABET.indexOf(tag.value[index]) - step + TAG_ALPHABET.length) % TAG_ALPHABET.length];
         tag.value = tag.value.slice(0, index) + letter + tag.value.slice(index + 1);
-      } else if (key === 'left' || key === 'right') tagEdit.index = (tagEdit.index + step + 3) % 3;
+      } else if (key === 'left' || key === 'right') tagEdit.index = (tagEdit.index + step + PLAYER_NAME_MAX_LENGTH) % PLAYER_NAME_MAX_LENGTH;
     } else {
       const status = elementById('standing');
       tagEdit = { tag: tag, original: tag.value, index: 0, status: status, standing: status.textContent };
       tag.addEventListener('blur', cancelEditOnBlur);
-      tag.value = (tag.value + 'AAA').slice(0, 3);
+      tag.value = tag.value.padEnd(PLAYER_NAME_MAX_LENGTH, TAG_BLANK);
       tag.classList.add('editing');
       status.textContent = t('↑↓ Letter   ←→ Move');
     }
